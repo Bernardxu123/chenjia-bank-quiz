@@ -357,11 +357,20 @@ def main() -> int:
             runner.check("导出 PDF 与静态副本逐字节一致", pdf_bytes == PDF_DIST.read_bytes() == PDF_REF.read_bytes(), f"{len(pdf_bytes)} bytes")
             runner.check("导出 PDF 是有效 PDF", pdf_bytes[:5] == b"%PDF-" and len(pdf_bytes) > 50000, f"{pdf_bytes[:8]!r} {len(pdf_bytes)}")
             typ = TYP_REF.read_text(encoding="utf-8")
-            runner.check("Typst 源每题一个不可分块", typ.count("#qcard(") == total and typ.count("breakable: false") >= 2, f"qcard={typ.count('#qcard(')}")
+            rows_in_typ = typ.count("\ntable.cell(align: left + top, breakable: false)")
+            runner.check(
+                "Typst 表格源每题一行且行不可拆分",
+                rows_in_typ == total and typ.count("table.header(") == 1 and typ.count("qcell(") == total + 1 and typ.count("acell(") == total + 1,
+                f"rows={rows_in_typ} qcell={typ.count('qcell(')} acell={typ.count('acell(')}",
+            )
             if PdfReader is not None:
                 reader = PdfReader(str(pdf_dl))
                 pdf_text = "\n".join((pg.extract_text() or "") for pg in reader.pages)
-                runner.check("PDF 页码与题数", len(reader.pages) >= 2 and "001" in pdf_text and "049" in pdf_text and "共" in pdf_text, f"pages={len(reader.pages)}")
+                runner.check(
+                    "PDF 紧凑表格、页码与题数",
+                    2 <= len(reader.pages) <= 3 and "001" in pdf_text and "049" in pdf_text and "共" in pdf_text and all(h in pdf_text for h in ["编号", "题目", "正确答案"]),
+                    f"pages={len(reader.pages)}",
+                )
                 runner.check("PDF 不含题型/分类/解析字段", not any(k in pdf_text for k in ["单选题", "多选题", "判断题", "解析"]))
             else:
                 print("  NOTE  pypdf 未安装，跳过 PDF 文本深度校验（字节、Typst 源已校验）")

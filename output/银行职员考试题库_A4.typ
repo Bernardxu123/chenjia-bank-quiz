@@ -1,80 +1,182 @@
 #set document(title: "银行职员考试题库", author: "")
 #set page(
   paper: "a4",
-  margin: (x: 19mm, top: 18mm, bottom: 20mm),
+  margin: (x: 13mm, top: 12mm, bottom: 14mm),
   numbering: (..n) => context [第 #n.pos().first() 页 / 共 #counter(page).final().first() 页],
-  header: align(right)[#text(font: ("SimHei", "Microsoft YaHei"), size: 8pt, fill: rgb("#6f6a60"))[银行职员考试题库]],
 )
-#set text(font: ("SimSun", "Microsoft YaHei"), lang: "zh", region: "cn", size: 10.5pt, fill: rgb("#1b1a17"))
-#set par(justify: true, leading: 0.85em, spacing: 0.8em)
+#set text(font: ("SimSun", "Microsoft YaHei"), lang: "zh", region: "cn", size: 9.6pt, fill: rgb("#1b1a17"))
+#set par(justify: true, leading: 0.74em, spacing: 0.45em)
 #let sans = ("SimHei", "Microsoft YaHei")
 #let mono = ("Consolas", ..sans)
-#let green = rgb("#1f7a5c")
-#let answer_bg = rgb("#f1f7f3")
-#let answer_block(answers) = block(
-  breakable: false,
-  width: 100%,
-  fill: answer_bg,
-  stroke: (left: 2.5pt + green),
-  inset: (left: 9pt, right: 9pt, top: 5.5pt, bottom: 5.5pt),
-  radius: 2pt,
-)[
-  #text(font: sans, size: 9.2pt, weight: 600, fill: green)[答案]#h(0.55em)#if answers.len() == 1 [#text(font: sans, size: 10pt, weight: 600)[#answers.at(0)]] else [#text(font: sans, size: 9.8pt)[#enum(..answers.map(a => [#text(weight: 600)[#a]]), numbering: "1.", tight: true, indent: 0.5em, body-indent: 0.35em)]]
+#let green = rgb("#1b6a50")
+#let hairl = rgb("#ddd8cc")
+#let rowfill = rgb("#f7f8f5")
+#let hdrfill = rgb("#eaf3ed")
+#let qcell(stem) = table.cell(align: left + top, breakable: false)[
+  #par(justify: true)[#stem]
 ]
-#let qcard(id, stem, answers) = block(breakable: false, width: 100%, below: 1.05em)[
-  #grid(columns: (2.2em, 1fr), column-gutter: 0.7em,
-    align(left + top)[#text(font: mono, size: 8.8pt, weight: 600, fill: rgb("#1f7a5c"))[#id]],
-    [#par[#stem]
-     #v(0.35em)
-     #answer_block(answers)],
-  )
+#let acell(answers) = table.cell(align: left + top, breakable: false)[
+  #set par(justify: false, leading: 0.64em, spacing: 0.35em)
+  #if answers.len() == 1 [
+    #text(font: sans, size: 9.2pt, weight: 600, fill: green)[#answers.at(0)]
+  ] else [
+    #text(font: sans, size: 9.0pt, weight: 600, fill: green)[
+      #enum(..answers.map(a => [#a]), numbering: "1.", tight: true, indent: 0.3em, body-indent: 0.25em)
+    ]
+  ]
 ]
-#qcard("001", "全面风险管理体现在对商业银行所有层次的业务单位、全部种类的风险进行集中统筹管理。( )", ("正确",))
-#qcard("002", "风险文化是商业银行在经营管理活动中逐步形成的（ ）。", ("风险管理理念", "哲学", "价值观",))
-#qcard("003", "商业银行()对银行风险管理承担最终责任。", ("董事会",))
-#qcard("004", "银行风险管理部门设置应与（ ）相适应", ("银行的经营管理架构", "银行业务的复杂程度", "银行的风险水平",))
-#qcard("005", "总行策略诊断会和金融市场业务个案诊断会由以下哪个部门负责召集", ("风险管理部",))
-#qcard("006", "在现代商业银行风险管理实践中，风险规避策略主要通过（ ）来实现。", ("限制某些业务的经济资本配置",))
-#qcard("007", "从风险管理的角度，商业银行所面临的风险损失通常分为（ ）。", ("预期损失、非预期损失、灾难性损失",))
-#qcard("008", "信用风险是债务人未能如期偿还债务而给经济主体造成损失的风险，因此又被称为违约风险。（ ）", ("正确",))
-#qcard("009", "下列关于商业银行信用风险预期损失的表述中，错误的是（ ）。", ("预期损失代表大量贷款组合在整个经济周期内的最高损失",))
-#qcard("010", "下列事件可能给商业银行带来风险的有（ ）。", ("借款人因经济危机陷入经营困境", "即期外汇交易中，交易对手因系统故障未能按期交割", "借款人的外部信用评级从AA级降为A级", "保函业务中因客户未能履约而承担连带责任",))
-#qcard("011", "存在信用风险的表外业务有（ ）。", ("贷款承诺", "信用担保", "衍生产品交易",))
-#qcard("012", "客户信用评级是商业银行对客户（ ）的计量和评价，反映客户（ ）的大小。", ("偿债能力和偿还意愿；违约风险",))
-#qcard("013", "本行客户内部评级一共分为 () 个等级。", ("15",))
-#qcard("014", "单一法人客户信用风险识别中的财务状况分析包括（ ）。", ("财务比率分析", "财务报表分析", "现金流量分析",))
-#qcard("015", "下列选项中，属于经营活动现金流入的是（ ）。", ("销售商品收到的现金",))
-#qcard("016", "就国内企业而言，经营管理不善并不是其存在的突出问题。（ ）", ("错误",))
-#qcard("017", "对于商业银行来说,拨备覆盖率的公式是()。", ("贷款损失准备/(次级类贷款+可疑类贷款+损失类贷款)",))
-#qcard("018", "商业银行在进行贷款组合分析的过程中,组合中的贷款集中度越大,则组合中的()。", ("资产和组合的相关性也越大",))
-#qcard("019", "下列情形不能引发债务人之间的违约相关性的是（ ）。", ("债务人投资项目发生重大损失",))
-#qcard("020", "以下不属于商业银行操作风险识别方法的是（ ）。", ("事中识别",))
-#qcard("021", "操作风险损失数据收集包括几个核心环节，以下不属于其步骤的是（ ）。", ("损失数据确定",))
-#qcard("022", "操作风险损失数据收集指操作风险损失数据(包括损失事件信息和会计记录中确认的财务影响)的搜集、汇总、监控、分析和报告工作。商业银行对操作风险损失数据的收集应遵循如下原则，其中，“对操作风险损失进行确认时，要保持必要的谨慎，应进行客观、公允统计，准确计量损失金额，不得出现多计或少计操作风险损失的情况”属于以下（ ）原则。", ("谨慎性",))
-#qcard("023", "通过外包、保险、专门协议等工具，将损失全部或部分转移至第三方，属于商业银行面对操作风险的（ ）策略。", ("转移或缓释风险",))
-#qcard("024", "关键风险指标（KRI）是指，依据操作风险识别、评估结果，设定相应指标，全面反映机构的操作风险敞口、控制措施有效性及风险变化趋势等情况，并应当具有一定________。", ("前瞻性",))
-#qcard("025", "监测工作要提示重点地区、重点业务、关键环节的操作风险隐患，反映全行操作风险的主要特征，这体现了关键风险指标监测的（ ）原则。", ("重要性",))
-#qcard("026", "利用清单法识别声誉风险时，下列属于操作风险的风险因素是（ ）。", ("内外勾结欺诈",))
-#qcard("027", "国别风险的主要类型包括转移风险、主权风险和市场风险等。（ ）", ("错误",))
-#qcard("028", "在国别风险管理中，当直接风险主体为特殊目的载体(SPV)，则其最终风险主体为（ ）。", ("其从事实际经营活动的地区",))
-#qcard("029", "以下不属于政治风险的是()。", ("通货膨胀",))
-#qcard("030", "授信权限管理原则包括( )。", ("给予每一交易对方的信用须得到一定权力层次的批准", "债项的每一个重要改变应得到一定权力层次批准", "根据审批人的资历、经验和岗位培训,将信用审批授权分配给审批人并定期进行考核", "每一决策都应建立在风险一收益分析基础之上",))
-#qcard("031", "客户A不是新成立企业，其在系统中已录入其2025年合并口径的未审计的年度报表和2024年合并口径的已审计的年度报表，则其可以正常发起评级。", ("正确",))
-#qcard("032", "A客户所属行业为房地产租赁经营，则其适用房地产开发评分模型。", ("错误",))
-#qcard("033", "在对贷款保证人进行的分析中,下列各项属于考察范围的是()。", ("保证人的保证意愿",))
-#qcard("034", "评估上市公司股票质押价值，应优先采用？", ("二级市场最近20日均价",))
-#qcard("035", "根据质押担保管理规定，我行对于应收账款质押业务，其质押率最高不能超过（）。", ("70%",))
-#qcard("036", "若批复中要求，先行使用敞口不超过xx亿元，待达成xx条件后，可使用xx亿元，放款时应注意（）", ("未达成条件时，关注先行使用敞口", "银票贴现可以不占用敞口计算", "计算敞口时保证金应扣除",))
-#qcard("037", "以下哪个不属于项目贷款放款前需准备的项目四证（）", ("注册会计师证",))
-#qcard("038", "目前，我国个人信贷产品可基本划分为个人住房按揭贷款和其他个人零售贷款两大类，下列（ ）属于其他个人零售贷款的风险分析。", ("个人消费贷款",))
-#qcard("039", "根据房地产行业政策，原则上禁止新增哪些类型的贷款？（）", ("商业用房开发贷款", "房地产并购贷款（标的为商业用地）",))
-#qcard("040", "在对担保情况进行贷后检查时，以下哪项不属于对抵押物核查的重点内容？", ("抵押人（借款人）的家庭成员是否发生工作变动",))
-#qcard("041", "按照是否采用法律手段，清收包括（ ）。", ("依法收贷", "常规催收",))
-#qcard("042", "经营机构在收回账销案存资产后可以将回收资金先用于补充本机构的日常业务经费待年底再统一进行账务处理。", ("错误",))
-#qcard("043", "征信业务，是指对企业、事业单位等组织的信用信息和个人的信用信息进行采集、整理、保存、加工，并向信息使用者提供的活动。", ("正确",))
-#qcard("044", "二代个人信用报告会展示最近（ ）年的还款状态。", ("5",))
-#qcard("045", "个人信用报告中‘呆账’是指（ ）。", ("长期未清偿的债务",))
-#qcard("046", "下列哪些措施有助于维护良好的信用记录（ ）。", ("量入为出，合理借贷", "按时还款，避免逾期", "及时更新联系方式", "保护个人信息及证件安全", "定期查询征信报告",))
-#qcard("047", "发现征信信息泄露等风险隐患的，应第一时间报告，24小时内形成书面报告上报。", ("正确",))
-#qcard("048", "商业银行通过第三方识别客户身份的,第三方未采取符合法律法规要求的客户身份识别措施的,由()承担未履行客户身份识别义务的责任。", ("商业银行",))
-#qcard("049", "银行监管与外部审计各有侧重，通常情况下，银行监管侧重于（ ）。", ("银行机构风险和合规性的分析、评价",))
+#table(
+  columns: (1.15cm, 1fr, 6.0cm),
+  inset: (x: 4pt, y: 4.6pt),
+  fill: (x, y) => if y == 0 { hdrfill } else if calc.even(y) { rowfill } else { none },
+  stroke: (x, y) => (bottom: if y == 0 { 0.8pt + green } else { 0.3pt + hairl }),
+  align: (x, y) => left + top,
+  table.header([#text(font: sans, size: 8.2pt, weight: 600, fill: rgb("#4f5d55"))[编号]], [#text(font: sans, size: 8.2pt, weight: 600, fill: rgb("#4f5d55"))[题目]], [#text(font: sans, size: 8.2pt, weight: 600, fill: rgb("#4f5d55"))[正确答案]]),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[001]],
+qcell("全面风险管理体现在对商业银行所有层次的业务单位、全部种类的风险进行集中统筹管理。( )"),
+acell(("正确",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[002]],
+qcell("风险文化是商业银行在经营管理活动中逐步形成的（ ）。"),
+acell(("风险管理理念", "哲学", "价值观",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[003]],
+qcell("商业银行()对银行风险管理承担最终责任。"),
+acell(("董事会",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[004]],
+qcell("银行风险管理部门设置应与（ ）相适应"),
+acell(("银行的经营管理架构", "银行业务的复杂程度", "银行的风险水平",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[005]],
+qcell("总行策略诊断会和金融市场业务个案诊断会由以下哪个部门负责召集"),
+acell(("风险管理部",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[006]],
+qcell("在现代商业银行风险管理实践中，风险规避策略主要通过（ ）来实现。"),
+acell(("限制某些业务的经济资本配置",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[007]],
+qcell("从风险管理的角度，商业银行所面临的风险损失通常分为（ ）。"),
+acell(("预期损失、非预期损失、灾难性损失",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[008]],
+qcell("信用风险是债务人未能如期偿还债务而给经济主体造成损失的风险，因此又被称为违约风险。（ ）"),
+acell(("正确",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[009]],
+qcell("下列关于商业银行信用风险预期损失的表述中，错误的是（ ）。"),
+acell(("预期损失代表大量贷款组合在整个经济周期内的最高损失",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[010]],
+qcell("下列事件可能给商业银行带来风险的有（ ）。"),
+acell(("借款人因经济危机陷入经营困境", "即期外汇交易中，交易对手因系统故障未能按期交割", "借款人的外部信用评级从AA级降为A级", "保函业务中因客户未能履约而承担连带责任",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[011]],
+qcell("存在信用风险的表外业务有（ ）。"),
+acell(("贷款承诺", "信用担保", "衍生产品交易",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[012]],
+qcell("客户信用评级是商业银行对客户（ ）的计量和评价，反映客户（ ）的大小。"),
+acell(("偿债能力和偿还意愿；违约风险",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[013]],
+qcell("本行客户内部评级一共分为 () 个等级。"),
+acell(("15",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[014]],
+qcell("单一法人客户信用风险识别中的财务状况分析包括（ ）。"),
+acell(("财务比率分析", "财务报表分析", "现金流量分析",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[015]],
+qcell("下列选项中，属于经营活动现金流入的是（ ）。"),
+acell(("销售商品收到的现金",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[016]],
+qcell("就国内企业而言，经营管理不善并不是其存在的突出问题。（ ）"),
+acell(("错误",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[017]],
+qcell("对于商业银行来说,拨备覆盖率的公式是()。"),
+acell(("贷款损失准备/(次级类贷款+可疑类贷款+损失类贷款)",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[018]],
+qcell("商业银行在进行贷款组合分析的过程中,组合中的贷款集中度越大,则组合中的()。"),
+acell(("资产和组合的相关性也越大",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[019]],
+qcell("下列情形不能引发债务人之间的违约相关性的是（ ）。"),
+acell(("债务人投资项目发生重大损失",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[020]],
+qcell("以下不属于商业银行操作风险识别方法的是（ ）。"),
+acell(("事中识别",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[021]],
+qcell("操作风险损失数据收集包括几个核心环节，以下不属于其步骤的是（ ）。"),
+acell(("损失数据确定",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[022]],
+qcell("操作风险损失数据收集指操作风险损失数据(包括损失事件信息和会计记录中确认的财务影响)的搜集、汇总、监控、分析和报告工作。商业银行对操作风险损失数据的收集应遵循如下原则，其中，“对操作风险损失进行确认时，要保持必要的谨慎，应进行客观、公允统计，准确计量损失金额，不得出现多计或少计操作风险损失的情况”属于以下（ ）原则。"),
+acell(("谨慎性",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[023]],
+qcell("通过外包、保险、专门协议等工具，将损失全部或部分转移至第三方，属于商业银行面对操作风险的（ ）策略。"),
+acell(("转移或缓释风险",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[024]],
+qcell("关键风险指标（KRI）是指，依据操作风险识别、评估结果，设定相应指标，全面反映机构的操作风险敞口、控制措施有效性及风险变化趋势等情况，并应当具有一定________。"),
+acell(("前瞻性",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[025]],
+qcell("监测工作要提示重点地区、重点业务、关键环节的操作风险隐患，反映全行操作风险的主要特征，这体现了关键风险指标监测的（ ）原则。"),
+acell(("重要性",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[026]],
+qcell("利用清单法识别声誉风险时，下列属于操作风险的风险因素是（ ）。"),
+acell(("内外勾结欺诈",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[027]],
+qcell("国别风险的主要类型包括转移风险、主权风险和市场风险等。（ ）"),
+acell(("错误",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[028]],
+qcell("在国别风险管理中，当直接风险主体为特殊目的载体(SPV)，则其最终风险主体为（ ）。"),
+acell(("其从事实际经营活动的地区",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[029]],
+qcell("以下不属于政治风险的是()。"),
+acell(("通货膨胀",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[030]],
+qcell("授信权限管理原则包括( )。"),
+acell(("给予每一交易对方的信用须得到一定权力层次的批准", "债项的每一个重要改变应得到一定权力层次批准", "根据审批人的资历、经验和岗位培训,将信用审批授权分配给审批人并定期进行考核", "每一决策都应建立在风险一收益分析基础之上",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[031]],
+qcell("客户A不是新成立企业，其在系统中已录入其2025年合并口径的未审计的年度报表和2024年合并口径的已审计的年度报表，则其可以正常发起评级。"),
+acell(("正确",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[032]],
+qcell("A客户所属行业为房地产租赁经营，则其适用房地产开发评分模型。"),
+acell(("错误",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[033]],
+qcell("在对贷款保证人进行的分析中,下列各项属于考察范围的是()。"),
+acell(("保证人的保证意愿",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[034]],
+qcell("评估上市公司股票质押价值，应优先采用？"),
+acell(("二级市场最近20日均价",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[035]],
+qcell("根据质押担保管理规定，我行对于应收账款质押业务，其质押率最高不能超过（）。"),
+acell(("70%",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[036]],
+qcell("若批复中要求，先行使用敞口不超过xx亿元，待达成xx条件后，可使用xx亿元，放款时应注意（）"),
+acell(("未达成条件时，关注先行使用敞口", "银票贴现可以不占用敞口计算", "计算敞口时保证金应扣除",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[037]],
+qcell("以下哪个不属于项目贷款放款前需准备的项目四证（）"),
+acell(("注册会计师证",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[038]],
+qcell("目前，我国个人信贷产品可基本划分为个人住房按揭贷款和其他个人零售贷款两大类，下列（ ）属于其他个人零售贷款的风险分析。"),
+acell(("个人消费贷款",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[039]],
+qcell("根据房地产行业政策，原则上禁止新增哪些类型的贷款？（）"),
+acell(("商业用房开发贷款", "房地产并购贷款（标的为商业用地）",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[040]],
+qcell("在对担保情况进行贷后检查时，以下哪项不属于对抵押物核查的重点内容？"),
+acell(("抵押人（借款人）的家庭成员是否发生工作变动",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[041]],
+qcell("按照是否采用法律手段，清收包括（ ）。"),
+acell(("依法收贷", "常规催收",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[042]],
+qcell("经营机构在收回账销案存资产后可以将回收资金先用于补充本机构的日常业务经费待年底再统一进行账务处理。"),
+acell(("错误",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[043]],
+qcell("征信业务，是指对企业、事业单位等组织的信用信息和个人的信用信息进行采集、整理、保存、加工，并向信息使用者提供的活动。"),
+acell(("正确",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[044]],
+qcell("二代个人信用报告会展示最近（ ）年的还款状态。"),
+acell(("5",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[045]],
+qcell("个人信用报告中‘呆账’是指（ ）。"),
+acell(("长期未清偿的债务",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[046]],
+qcell("下列哪些措施有助于维护良好的信用记录（ ）。"),
+acell(("量入为出，合理借贷", "按时还款，避免逾期", "及时更新联系方式", "保护个人信息及证件安全", "定期查询征信报告",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[047]],
+qcell("发现征信信息泄露等风险隐患的，应第一时间报告，24小时内形成书面报告上报。"),
+acell(("正确",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[048]],
+qcell("商业银行通过第三方识别客户身份的,第三方未采取符合法律法规要求的客户身份识别措施的,由()承担未履行客户身份识别义务的责任。"),
+acell(("商业银行",)),
+table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[049]],
+qcell("银行监管与外部审计各有侧重，通常情况下，银行监管侧重于（ ）。"),
+acell(("银行机构风险和合规性的分析、评价",)),
+)

@@ -8,7 +8,7 @@
 |---|---|---|
 | 背题网页（本地 / GitHub Pages） | `web/dist/` | Blood 0.0.30 + [blood-web](https://github.com/anomalyco/blood-web)（WASM 岛 + 静态站点）+ Tone UI 克制配色（自包含双主题 CSS 变量） |
 | Markdown 背题文档 | `output/银行职员考试题库.md` | Blood 生成（仅编号、题干、正确答案） |
-| A4 印刷级 PDF | `output/银行职员考试题库_A4.pdf`（Typst 源文件 `output/银行职员考试题库_A4.typ`） | Blood 生成 `.typ` 后调用 Typst CLI（`typst compile`） |
+| A4 表格版 PDF | `output/银行职员考试题库_A4.pdf`（Typst 源文件 `output/银行职员考试题库_A4.typ`） | Blood 生成紧凑表格 `.typ` 后调用 Typst CLI（`typst compile`）；编号 / 题目 / 正确答案三列，行不可跨页拆分，带页码 |
 | 网页用 PDF 副本 | `web/public/static/银行职员考试题库_A4.pdf`，构建后进入 `web/dist/static/` | 由 Blood 构建流程复制 |
 | Blood 构建工具 | 源码 `tool/`，可执行文件 `tool/target/bankq_tool.exe` | Blood 0.0.30 |
 
@@ -20,7 +20,7 @@
 - **遮罩默背**：默认关闭；开启后所有答案模糊遮罩，点击单题答案逐题揭示；再次关闭会重置揭示状态。
 - **三大操作按钮**：
   - **导出 MD**：按当前搜索结果导出（无搜索词时导出全部，有搜索词时只导出命中题），文件名 `银行职员考试题库.md`，内容与 `output/银行职员考试题库.md` 格式一致，只含编号、题干、正确答案。
-  - **导出 PDF**：下载 `银行职员考试题库_A4.pdf`，即 `web/dist/static/` 下的 A4 PDF。
+  - **导出 PDF**：下载 `银行职员考试题库_A4.pdf`，即 `web/dist/static/` 下的 A4 表格版 PDF：编号 / 题目 / 正确答案三列、浅绿表头、隔行浅底、细线分隔，题目与答案按行对齐且整行不跨页拆分，当前 49 题排成 **2 页**（原卡片版为 5 页）。
   - **打印**：调用浏览器打印；打印样式隐藏顶栏、搜索框与按钮，白底黑字，答案强制清晰（不受遮罩模糊影响），A4 版面且卡片尽量不跨页。
 - **主题**：右上角切换 ☀ 浅色 / ☾ 深色，选择保存在 `localStorage`（`bankq-theme`）；没有保存值且系统为深色时首屏即深色，内联脚本在渲染前写入 `data-theme` 以避免闪烁。
 - **渲染范围**：卡片只渲染编号、题干、正确答案。`type`、`category`、`explanation`、`batch`、`question_hash` 与 `keywords` 标签都不渲染，其中 `keywords` 只用于搜索。
@@ -134,7 +134,7 @@ blood build bankq_tool.main -o target/bankq_tool.exe
 
 - `md`、`pdf`、`web`、`build`、`ensure` 只读取 `data/questions.json`，唯一会改写题库数据的命令是 `merge`。
 - `web` 依赖 `blood` 编译器在 `PATH` 中；`pdf` 依赖 Typst CLI（查找顺序见上文）。`build` 与 `ensure` 先做统一校验，再按 md → pdf → web 的顺序执行；`--skip-pdf` 可在没有 Typst 时生成其余产物。
-- PDF 字体使用宋体（`SimSun`，正文）、黑体/微软雅黑（`SimHei`、`Microsoft YaHei`，答案与标题）和 Consolas（编号）；编译时会把 `%WINDIR%\Fonts` 作为 `--font-path` 传给 Typst，其他系统需自备这些字体。
+- PDF 表格版式：A4、左右 13mm / 上下 12–14mm 窄边距；正文宋体 9.6pt、答案黑体 9.2pt（多选 9.0pt 紧凑编号）、编号 Consolas 8.2pt；表头在每页重复，行内 `table.cell(..., breakable: false)` 保证题目与答案不会被分页截断。编译时会把 `%WINDIR%\Fonts` 作为 `--font-path` 传给 Typst，其他系统需自备宋体/黑体/微软雅黑/Consolas 字体。
 
 ## 增量导入流程（inbox/）
 
@@ -213,7 +213,7 @@ data/
   raw/batch_01.json                 首批 49 题的已清洗识别输入（审计留档，可作 merge 输入）
 output/
   银行职员考试题库.md               Markdown 背题文档
-  银行职员考试题库_A4.pdf           A4 PDF
+  银行职员考试题库_A4.pdf           A4 表格版 PDF（49 题 2 页）
   银行职员考试题库_A4.typ           Blood 生成的 Typst 源文件
 web/                               Blood 网页工程
   package.blood / package.lock      bankq_web 包定义与依赖锁

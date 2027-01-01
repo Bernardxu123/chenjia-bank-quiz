@@ -31,34 +31,37 @@ priv fn pdf_head() -> str {
 #set document(title: "银行职员考试题库", author: "")
 #set page(
   paper: "a4",
-  margin: (x: 19mm, top: 18mm, bottom: 20mm),
+  margin: (x: 13mm, top: 12mm, bottom: 14mm),
   numbering: (..n) => context [第 #n.pos().first() 页 / 共 #counter(page).final().first() 页],
-  header: align(right)[#text(font: ("SimHei", "Microsoft YaHei"), size: 8pt, fill: rgb("#6f6a60"))[银行职员考试题库]],
 )
-#set text(font: ("SimSun", "Microsoft YaHei"), lang: "zh", region: "cn", size: 10.5pt, fill: rgb("#1b1a17"))
-#set par(justify: true, leading: 0.85em, spacing: 0.8em)
+#set text(font: ("SimSun", "Microsoft YaHei"), lang: "zh", region: "cn", size: 9.6pt, fill: rgb("#1b1a17"))
+#set par(justify: true, leading: 0.74em, spacing: 0.45em)
 #let sans = ("SimHei", "Microsoft YaHei")
 #let mono = ("Consolas", ..sans)
-#let green = rgb("#1f7a5c")
-#let answer_bg = rgb("#f1f7f3")
-#let answer_block(answers) = block(
-  breakable: false,
-  width: 100%,
-  fill: answer_bg,
-  stroke: (left: 2.5pt + green),
-  inset: (left: 9pt, right: 9pt, top: 5.5pt, bottom: 5.5pt),
-  radius: 2pt,
-)[
-  #text(font: sans, size: 9.2pt, weight: 600, fill: green)[答案]#h(0.55em)#if answers.len() == 1 [#text(font: sans, size: 10pt, weight: 600)[#answers.at(0)]] else [#text(font: sans, size: 9.8pt)[#enum(..answers.map(a => [#text(weight: 600)[#a]]), numbering: "1.", tight: true, indent: 0.5em, body-indent: 0.35em)]]
+#let green = rgb("#1b6a50")
+#let hairl = rgb("#ddd8cc")
+#let rowfill = rgb("#f7f8f5")
+#let hdrfill = rgb("#eaf3ed")
+#let qcell(stem) = table.cell(align: left + top, breakable: false)[
+  #par(justify: true)[#stem]
 ]
-#let qcard(id, stem, answers) = block(breakable: false, width: 100%, below: 1.05em)[
-  #grid(columns: (2.2em, 1fr), column-gutter: 0.7em,
-    align(left + top)[#text(font: mono, size: 8.8pt, weight: 600, fill: rgb("#1f7a5c"))[#id]],
-    [#par[#stem]
-     #v(0.35em)
-     #answer_block(answers)],
-  )
+#let acell(answers) = table.cell(align: left + top, breakable: false)[
+  #set par(justify: false, leading: 0.64em, spacing: 0.35em)
+  #if answers.len() == 1 [
+    #text(font: sans, size: 9.2pt, weight: 600, fill: green)[#answers.at(0)]
+  ] else [
+    #text(font: sans, size: 9.0pt, weight: 600, fill: green)[
+      #enum(..answers.map(a => [#a]), numbering: "1.", tight: true, indent: 0.3em, body-indent: 0.25em)
+    ]
+  ]
 ]
+#table(
+  columns: (1.15cm, 1fr, 6.0cm),
+  inset: (x: 4pt, y: 4.6pt),
+  fill: (x, y) => if y == 0 { hdrfill } else if calc.even(y) { rowfill } else { none },
+  stroke: (x, y) => (bottom: if y == 0 { 0.8pt + green } else { 0.3pt + hairl }),
+  align: (x, y) => left + top,
+  table.header([#text(font: sans, size: 8.2pt, weight: 600, fill: rgb("#4f5d55"))[编号]], [#text(font: sans, size: 8.2pt, weight: 600, fill: rgb("#4f5d55"))[题目]], [#text(font: sans, size: 8.2pt, weight: 600, fill: rgb("#4f5d55"))[正确答案]]),
 """
 }
 
@@ -66,17 +69,20 @@ priv fn pdf_source(rows: Vec<Question>) -> str {
     let out = pdf_head()
     out.push("\n")
     for r in rows {
-        out.push("#qcard(")
-        out.push(typst_str(r.id))
-        out.push(", ")
+        out.push("table.cell(align: left + top, breakable: false)[#text(font: mono, size: 8.2pt, weight: 600, fill: green)[")
+        out.push(r.id)
+        out.push("]],\n")
+        out.push("qcell(")
         out.push(typst_str(r.question))
-        out.push(", (")
+        out.push("),\n")
+        out.push("acell((")
         for j in 0..r.correct_answer.len() {
             if j > 0u64 { out.push(", ") }
             out.push(typst_str(r.correct_answer[j]))
         }
-        out.push(",))\n")
+        out.push(",)),\n")
     }
+    out.push(")\n")
     out
 }
 
