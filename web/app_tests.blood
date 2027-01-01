@@ -1,0 +1,244 @@
+namespace bankq_web
+
+priv fn count_of(hay: str, needle: str) -> u64 {
+    let n: u64 = 0u64
+    let at: u64 = 0u64
+    while at < hay.len() {
+        match try hay.find_from(needle, at) {
+            .Ok(p) => {
+                n += 1u64
+                at = p + needle.len()
+            },
+            .Err(_) => { break },
+        }
+    }
+    n
+}
+
+priv fn sample() -> Vec<Question> {
+    [
+        Question {
+            id: "001",
+            batch: "batch_01",
+            question_hash: "111111111111",
+            type: "判断题",
+            category: "国别风险",
+            keywords: ["国别风险", "转移风险", "跨境"],
+            question: "国别风险的主要类型包括转移风险、主权风险和市场风险等。（ ）",
+            correct_answer: ["错误"],
+            explanation: "不包括市场风险。",
+        },
+        Question {
+            id: "002",
+            batch: "batch_01",
+            question_hash: "222222222222",
+            type: "多选题",
+            category: "授信管理",
+            keywords: ["授信权限", "授信审批", "统一授权"],
+            question: "授信权限管理原则包括( )。",
+            correct_answer: ["分级审批", "统一授权"],
+            explanation: "",
+        },
+    ]
+}
+
+priv fn loaded() -> web.TestApp<State, Msg> fails { std.NotFound } {
+    let t = web.TestApp.new(app(), Props { data_url: "data/questions.json" })?
+    assert t.pending_fetches().len() == 1
+    assert t.pending_fetches()[0].1.url == "data/questions.json"
+    let id = t.pending_fetches()[0].0
+    t.reply_json(id, 200u16, sample())
+    t
+}
+
+test "mount fetches the bank and renders only question plus answer" {
+    let t = loaded()?
+    let html = t.render_html()
+    assert t.state().load is .Ready
+    assert t.state().results.len() == 2
+    assert html.contains("银行职员考试题库")
+    assert html.contains("国别风险的主要类型包括转移风险")
+    assert html.contains("授信权限管理原则包括")
+    assert html.contains("001")
+    assert html.contains("002")
+    assert html.contains("分级审批")
+    assert html.contains("统一授权")
+    assert html.contains("class=\"card__num")
+    assert html.contains("class=\"card__a")
+    assert !html.contains("正在加载")
+}
+
+test "removed interface elements stay gone" {
+    let html = loaded()?.render_html()
+    assert !html.contains("badge")
+    assert !html.contains("card__cat")
+    assert !html.contains("card__kw")
+    assert !html.contains("card__exp")
+    assert !html.contains("解析")
+    assert !html.contains("segmented")
+    assert !html.contains("chips")
+    assert !html.contains("status__count")
+    assert !html.contains("hints")
+    assert !html.contains("共 2 题")
+    assert !html.contains("原题")
+    assert !html.contains("题型")
+    assert !html.contains("分类")
+}
+
+test "topbar exposes search, hide, export, print and theme hooks" {
+    let html = loaded()?.render_html()
+    assert html.contains("class=\"search__input\"")
+    assert html.contains("aria-label=\"搜索题库\"")
+    assert html.contains("aria-label=\"切换遮罩默背\"")
+    assert html.contains("id=\"export-md\"")
+    assert html.contains("id=\"export-pdf\"")
+    assert html.contains("href=\"./static/银行职员考试题库_A4.pdf\"")
+    assert html.contains("download=\"银行职员考试题库_A4.pdf\"")
+    assert html.contains("id=\"print-page\"")
+    assert html.contains("data-theme-toggle")
+    assert html.contains("☀ 浅色")
+    assert html.contains("☾ 深色")
+}
+
+test "typing filters, highlights and syncs the url" {
+    let t = loaded()?
+    assert t.input("q", "国别")
+    let html = t.render_html()
+    assert t.state().results.len() == 1
+    assert html.contains("<mark>国别</mark>")
+    let navs = t.navigations()
+    assert navs.len() == 1
+    assert navs[0].0 == "/?q=%E5%9B%BD%E5%88%AB"
+    assert navs[0].1
+    assert t.input("q", "授信 原则")
+    assert t.state().results.len() == 1
+    assert t.state().results[0] == 1u64
+    assert t.render_html().contains("<mark>授信</mark>权限管理<mark>原则</mark>")
+    assert t.input("q", "跨境")
+    assert t.state().results.len() == 1
+    assert t.state().results[0] == 0u64
+    assert t.input("q", "授信管理")
+    assert t.state().results.is_empty()
+}
+
+test "answer and keyword hits are highlighted in answers" {
+    let t = loaded()?
+    assert t.input("q", "分级")
+    let html = t.render_html()
+    assert t.state().results.len() == 1
+    assert html.contains("class=\"card__a-list\"")
+    assert html.contains("<mark>分级</mark>")
+}
+
+test "search clear button resets query and url" {
+    let t = loaded()?
+    assert t.input("q", "国别")
+    assert t.render_html().contains("aria-label=\"清空搜索\"")
+    assert t.click("clear-q")
+    assert t.state().query == ""
+    assert t.state().results.len() == 2
+    let navs = t.navigations()
+    assert navs[navs.len() - 1].0 == "/"
+}
+
+test "no results shows a recovery action that clears the query" {
+    let t = loaded()?
+    assert t.input("q", "不存在的词")
+    assert t.state().results.is_empty()
+    assert t.render_html().contains("没有匹配的题目")
+    assert t.click("empty/well-action")
+    assert t.state().results.len() == 2
+    assert t.state().query == ""
+    let navs = t.navigations()
+    assert navs[navs.len() - 1].0 == "/"
+}
+
+test "hide mode blurs until each answer is tapped" {
+    let t = loaded()?
+    assert !t.state().hide_answers
+    assert t.click("hide")
+    assert t.state().hide_answers
+    let html = t.render_html()
+    assert count_of(html, "card__a--hidden") == 2u64
+    assert html.contains("aria-hidden=\"true\"")
+    assert html.contains("aria-label=\"显示答案\"")
+    assert t.click("001/answer")
+    let html2 = t.render_html()
+    assert count_of(html2, "card__a--hidden") == 1u64
+    assert html2.contains("错误")
+    assert t.click("hide")
+    let html3 = t.render_html()
+    assert !html3.contains("card__a--hidden")
+    assert !html3.contains("aria-hidden=\"true\"")
+}
+
+test "all matches render without pagination" {
+    let many: Vec<Question> = []
+    for i in 0..35u64 {
+        let q = Question {
+            id: "Q${i}",
+            batch: "batch_01",
+            question_hash: "${i}",
+            type: "单选题",
+            category: "甲",
+            keywords: ["k"],
+            question: "第 ${i} 题",
+            correct_answer: ["答"],
+            explanation: "",
+        }
+        many.push(move q)
+    }
+    let t = web.TestApp.new(app(), Props { data_url: "data/questions.json" })?
+    let id = t.pending_fetches()[0].0
+    t.reply_json(id, 200u16, many)
+    let html = t.render_html()
+    assert t.state().results.len() == 35u64
+    assert count_of(html, "class=\"card\"") == 35u64
+    assert !html.contains("显示更多")
+}
+
+test "a failed fetch shows retry and succeeds on retry" {
+    let t = web.TestApp.new(app(), Props { data_url: "data/questions.json" })?
+    let id = t.pending_fetches()[0].0
+    t.reply_error(id, .Offline)
+    assert t.state().load is .Failed
+    let html = t.render_html()
+    assert html.contains("无法加载题库数据")
+    assert html.contains("GitHub Pages")
+    assert t.click("failed/retry")
+    assert t.pending_fetches().len() == 1
+    t.reply_text(t.pending_fetches()[0].0, 200u16, "not json")
+    assert t.state().load is .Failed
+    assert t.click("failed/retry")
+    t.reply_json(t.pending_fetches()[0].0, 200u16, sample())
+    assert t.state().load is .Ready
+    assert t.state().results.len() == 2
+}
+
+test "url query restores the search on mount" {
+    let env = web.Env { path: "/", query: "?q=%E5%9B%BD%E5%88%AB&t=judge&c=%E5%9B%BD%E5%88%AB%E9%A3%8E%E9%99%A9&k=%E8%BD%AC%E7%A7%BB%E9%A3%8E%E9%99%A9" }
+    let t = web.TestApp.new(app(), Props { data_url: "data/questions.json" }, env)?
+    assert t.state().query == "国别"
+    assert href(t.state()) == "/?q=%E5%9B%BD%E5%88%AB"
+    let id = t.pending_fetches()[0].0
+    t.reply_json(id, 200u16, sample())
+    assert t.state().results.len() == 1
+}
+
+test "escape clears only the query and skips drawing when idle" {
+    let t = loaded()?
+    assert t.input("q", "国别")
+    t.shortcut("Escape", ignore_inputs: false)
+    assert t.state().query == ""
+    assert t.state().results.len() == 2
+    let before = t.navigations().len()
+    t.shortcut("Escape", ignore_inputs: false)
+    assert t.state().query == ""
+    assert t.navigations().len() == before
+}
+
+test "focus shortcut targets the search field" {
+    let t = loaded()?
+    t.shortcut("k", ctrl: true, ignore_inputs: false)
+    t.shortcut("k", meta: true, ignore_inputs: false)
+}

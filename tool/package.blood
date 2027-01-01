@@ -1,0 +1,7 @@
+Package {
+    name: "bankq_tool"
+    version: "0.1.0"
+    entry: "bankq_tool.main"
+    caps: [.Fs, .Stdio, .Env, .Process, .Scheduler]
+    test_caps: [.Fs, .Env]
+}

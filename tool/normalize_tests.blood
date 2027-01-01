@@ -1,0 +1,17 @@
+namespace bankq_tool
+
+test "normalize folds width, case, whitespace and punctuation" {
+    assert normalize("国别风险（ ）") == "国别风险"
+    assert normalize("KRI 指标") == "kri指标"
+    assert normalize("ＡＢＣ ｄｅｆ") == "abcdef"
+    assert normalize("贷款承诺、信用担保") == "贷款承诺信用担保"
+    assert normalize("a-b_c.d") == "abcd"
+    assert normalize("") == ""
+}
+
+test "question ids zero-pad to at least three digits" {
+    assert format_id(1u64) == "001"
+    assert format_id(50u64) == "050"
+    assert format_id(999u64) == "999"
+    assert format_id(1000u64) == "1000"
+}

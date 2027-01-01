@@ -1,0 +1,9 @@
+Package {
+    name: "bankq_web"
+    version: "0.1.0"
+    entry: "bankq_web.site"
+    caps: [.Fs, .Stdio, .Env]
+    test_caps: [.Fs, .Env]
+    ffi: Ffi { symbols: ["bw_call"] }
+    deps: [Dep { name: "web", source: .Git { url: "https://github.com/anomalyco/blood-web.git", rev: "aaac6b06d773f6c325d56d3e3efe28e17a64129e", path: "pkg/web" } }, Dep { name: "web.build", source: .Git { url: "https://github.com/anomalyco/blood-web.git", rev: "aaac6b06d773f6c325d56d3e3efe28e17a64129e", path: "pkg/web/build" }, caps: [.Fs, .Stdio] }]
+}

@@ -1,0 +1,218 @@
+namespace bankq_web
+
+@derive(Eq, Show, std.Json)
+pub struct Question {
+    pub id: str = ""
+    pub batch: str = ""
+    pub question_hash: str = ""
+    pub type: str = ""
+    pub category: str = ""
+    pub keywords: Vec<str> = []
+    pub question: str = ""
+    pub correct_answer: Vec<str> = []
+    pub explanation: str = ""
+}
+
+@derive(Eq, Show, Default, web.Wire)
+pub struct Props {
+    pub data_url: str = "data/questions.json"
+}
+
+@derive(Copy, Eq, Show)
+pub enum Load { Waiting, Busy, Ready, Failed }
+
+pub struct Entry {
+    pub q: Question
+    pub hay: str
+}
+
+@derive(Eq, Show)
+pub struct Piece {
+    pub text: str
+    pub hit: bool
+}
+
+pub struct State {
+    pub props: Props
+    pub path: str
+    pub entries: Vec<Entry>
+    pub load: Load
+    pub query: str
+    pub raw_terms: Vec<str>
+    pub terms: Vec<str>
+    pub hide_answers: bool
+    pub revealed: Vec<bool>
+    pub results: Vec<u64>
+}
+
+priv fn drop_char(c: u32) -> bool {
+    if c < 0x80u32 {
+        let digit = c >= 0x30u32 && c <= 0x39u32
+        let upper = c >= 0x41u32 && c <= 0x5Au32
+        let lower = c >= 0x61u32 && c <= 0x7Au32
+        return !(digit || upper || lower)
+    }
+    if c == 0xA0u32 || c == 0xA1u32 || c == 0xABu32 || c == 0xB7u32 || c == 0xBBu32 || c == 0xBFu32 { return true }
+    if c >= 0x2000u32 && c <= 0x206Fu32 { return true }
+    if c >= 0x3000u32 && c <= 0x303Fu32 { return true }
+    if c >= 0xFF01u32 && c <= 0xFF0Fu32 { return true }
+    if c >= 0xFF1Au32 && c <= 0xFF20u32 { return true }
+    if c >= 0xFF3Bu32 && c <= 0xFF40u32 { return true }
+    if c >= 0xFF5Bu32 && c <= 0xFF65u32 { return true }
+    if c >= 0xFFE0u32 && c <= 0xFFE6u32 { return true }
+    false
+}
+
+priv fn fold_char(c: u32) -> u32 {
+    let u: u32 = c
+    if u >= 0x41u32 && u <= 0x5Au32 { return (u + 0x20u32) }
+    if u >= 0xFF10u32 && u <= 0xFF19u32 { return (u - 0xFEE0u32) }
+    if u >= 0xFF21u32 && u <= 0xFF3Au32 { return (u - 0xFEC0u32) }
+    if u >= 0xFF41u32 && u <= 0xFF5Au32 { return (u - 0xFEE0u32) }
+    c
+}
+
+pub fn normalize(s: str) -> str {
+    let out = ""
+    for c in s.chars() {
+        if drop_char(c) { continue }
+        std.text.push_scalar(mut out, fold_char(c))
+    }
+    out
+}
+
+pub fn terms_of(query: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for raw in query.split(" ") {
+        let t = raw.trim()
+        if t.is_empty() { continue }
+        out.push(move t)
+    }
+    out
+}
+
+pub fn Entry.make(move q: Question) -> Entry {
+    let kw = std.text.join(q.keywords, " ")
+    let ans = std.text.join(q.correct_answer, " ")
+    let blob = "${q.question} ${ans} ${kw}"
+    Entry { q: move q, hay: normalize(blob) }
+}
+
+pub fn State.initial(move p: Props) -> State {
+    State {
+        props: move p,
+        path: "/",
+        entries: [],
+        load: .Waiting,
+        query: "",
+        raw_terms: [],
+        terms: [],
+        hide_answers: false,
+        revealed: [],
+        results: [],
+    }
+}
+
+pub fn State.set_questions(mut s: State, move qs: Vec<Question>) {
+    let entries: Vec<Entry> = []
+    let revealed: Vec<bool> = []
+    for q in move qs {
+        entries.push(Entry.make(move q))
+        revealed.push(false)
+    }
+    s.entries = move entries
+    s.revealed = move revealed
+    s.load = .Ready
+    State.rerun(mut s)
+}
+
+pub fn State.set_query(mut s: State, move q: str) {
+    s.query = move q
+    State.refresh_terms(mut s)
+    State.rerun(mut s)
+}
+
+pub fn State.refresh_terms(mut s: State) {
+    let raw_terms: Vec<str> = []
+    let terms: Vec<str> = []
+    for raw in terms_of(s.query) {
+        let owned = raw.clone()
+        let nt = normalize(owned)
+        if !nt.is_empty() {
+            raw_terms.push(owned)
+            terms.push(move nt)
+        }
+    }
+    s.raw_terms = move raw_terms
+    s.terms = move terms
+}
+
+pub fn State.rerun(mut s: State) {
+    s.results = search(s)
+}
+
+pub fn State.has_query(s: State) -> bool {
+    !s.terms.is_empty()
+}
+
+pub fn all_in(terms: Vec<str>, hay: str) -> bool {
+    for t in terms {
+        if !hay.contains(t) { return false }
+    }
+    true
+}
+
+pub fn search(s: State) -> Vec<u64> {
+    let hits: Vec<u64> = []
+    if s.terms.is_empty() {
+        for i in 0..s.entries.len() { hits.push(i) }
+        return hits
+    }
+    for i in 0..s.entries.len() {
+        if all_in(s.terms, s.entries[i].hay) { hits.push(i) }
+    }
+    hits
+}
+
+priv fn find_from_or(text: str, needle: str, from: u64, n: u64) -> u64 {
+    match try std.text.find_fold_from(text, needle, from) {
+        .Ok(p) => p,
+        .Err(_) => n,
+    }
+}
+
+pub fn pieces(text: str, terms: Vec<str>) -> Vec<Piece> {
+    let out: Vec<Piece> = []
+    let n = text.len()
+    let at: u64 = 0u64
+    while at < n {
+        let best_pos: u64 = n
+        let best_len: u64 = 0u64
+        for t in terms {
+            if t.is_empty() { continue }
+            let p = find_from_or(text, t, at, n)
+            if p < n && (best_len == 0u64 || p < best_pos) {
+                best_pos = p
+                best_len = t.len()
+            }
+        }
+        if best_len == 0u64 { break }
+        if best_pos > at {
+            out.push(Piece { text: text[at..best_pos].clone(), hit: false })
+        }
+        out.push(Piece { text: text[best_pos..(best_pos + best_len)].clone(), hit: true })
+        at = best_pos + best_len
+    }
+    if at < n {
+        out.push(Piece { text: text[at..n].clone(), hit: false })
+    }
+    out
+}
+
+pub fn State.reveal(mut s: State, i: u64) {
+    if i < s.revealed.len() { s.revealed[i] = true }
+}
+
+pub fn State.is_hidden(s: State, i: u64) -> bool {
+    s.hide_answers && i < s.revealed.len() && !s.revealed[i]
+}

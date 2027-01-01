@@ -1,0 +1,271 @@
+namespace bankq_web
+
+pub enum Msg {
+    Loaded(Result<web.Response, web.NetError>)
+    Query(str)
+    ClearQuery
+    ToggleHide
+    Reveal(u64)
+    FocusSearch
+    Retry
+}
+
+pub fn init(move p: Props) -> State {
+    State.initial(move p)
+}
+
+pub fn fetch_bank(mut s: State, mut c: web.Cmds<Msg>) {
+    s.load = .Busy
+    let _ = c.fetch(web.Request.get(s.props.data_url))
+}
+
+pub fn parse_query(raw: str) -> web.Form {
+    let body = if raw.starts_with("?") { raw[1..raw.len()].clone() } else { raw.clone() }
+    web.Form.from_urlencoded(body)
+}
+
+pub fn on_mount(mut s: State, env: web.Env, mut c: web.Cmds<Msg>) {
+    s.path = env.path.clone()
+    let f = parse_query(env.query)
+    let q = f.get("q") ?? ""
+    if !q.is_empty() { State.set_query(mut s, move q) }
+    State.rerun(mut s)
+    fetch_bank(mut s, mut c)
+}
+
+pub fn listen(_s: State, mut sub: web.Subs<Msg>) {
+    sub.responses { _id, move r => .Loaded(move r) }
+    sub.shortcut("k", .FocusSearch, ctrl: true, ignore_inputs: false)
+    sub.shortcut("k", .FocusSearch, meta: true, ignore_inputs: false)
+    sub.shortcut("Escape", .ClearQuery, ignore_inputs: false)
+}
+
+pub fn href(s: State) -> str {
+    let f = web.Form.new()
+    if !s.query.is_empty() { f.add("q", s.query) }
+    let enc = f.to_urlencoded()
+    if enc.is_empty() { return s.path.clone() }
+    "${s.path}?${enc}"
+}
+
+priv fn sync_url(s: State, mut c: web.Cmds<Msg>) {
+    c.navigate(href(s), replace: true)
+}
+
+pub fn on(mut s: State, move msg: Msg, mut c: web.Cmds<Msg>) {
+    match move msg {
+        .Loaded(.Ok(r)) => {
+            if r.status != 200u16 {
+                s.load = .Failed
+                return
+            }
+            match try std.json.decode<Vec<Question>>(r.text()) {
+                .Ok(qs) => State.set_questions(mut s, move qs),
+                .Err(_) => { s.load = .Failed },
+            }
+        },
+        .Loaded(.Err(_)) => { s.load = .Failed },
+        .Query(text) => {
+            State.set_query(mut s, move text)
+            sync_url(s, mut c)
+        },
+        .ClearQuery => {
+            if s.query.is_empty() {
+                c.skip_draw()
+                return
+            }
+            State.set_query(mut s, "")
+            sync_url(s, mut c)
+        },
+        .ToggleHide => {
+            s.hide_answers = !s.hide_answers
+            for i in 0..s.revealed.len() { s.revealed[i] = false }
+        },
+        .Reveal(i) => State.reveal(mut s, i),
+        .FocusSearch => c.focus(web.Id.root().child("q")),
+        .Retry => fetch_bank(mut s, mut c),
+    }
+}
+
+priv fn pressed(on: bool) -> str {
+    if on { "true" } else { "false" }
+}
+
+priv fn draw_search(s: State, mut v: web.View<Msg>) {
+    v.div(class: "search") { v =>
+        v.field("q", "搜索题库", s.query.clone(),
+            kind: .Search,
+            class: "search__input",
+            placeholder: "搜索题干、答案或关键词（空格分隔）",
+            autocomplete: "off",
+        ) { move text => .Query(move text) }
+        if !s.query.is_empty() {
+            v.el("button", key: "clear-q", class: "search__clear", label: "清空搜索") { v =>
+                v.attr("type", "button")
+                v.attr("title", "清空搜索")
+                v.on_click(.ClearQuery)
+                v.text("×")
+            }
+        }
+    }
+}
+
+priv fn draw_topbar(s: State, mut v: web.View<Msg>) {
+    v.header(class: "topbar") { v =>
+        v.div(class: "topbar__inner") { v =>
+            v.h1(class: "brand") { v => v.text("银行职员考试题库") }
+            draw_search(s, mut v)
+            v.div(class: "actions", role: "group", label: "题库操作") { v =>
+                let hide_cls = if s.hide_answers { "tool tool--toggle is-on" } else { "tool tool--toggle" }
+                v.el("button", key: "hide", class: hide_cls, label: "切换遮罩默背") { v =>
+                    v.attr("type", "button")
+                    v.attr("aria-pressed", pressed(s.hide_answers))
+                    v.on_click(.ToggleHide)
+                    v.text("遮罩默背")
+                }
+                v.el("button", key: "export-md", class: "tool", label: "导出 MD") { v =>
+                    v.attr("type", "button")
+                    v.attr("id", "export-md")
+                    v.attr("title", "导出当前搜索结果为 Markdown")
+                    v.text("导出 MD")
+                }
+                v.el("a", key: "export-pdf", class: "tool", label: "导出 PDF") { v =>
+                    v.attr("id", "export-pdf")
+                    v.attr("href", "./static/银行职员考试题库_A4.pdf")
+                    v.attr("download", "银行职员考试题库_A4.pdf")
+                    v.attr("title", "下载 A4 PDF")
+                    v.text("导出 PDF")
+                }
+                v.el("button", key: "print", class: "tool", label: "打印") { v =>
+                    v.attr("type", "button")
+                    v.attr("id", "print-page")
+                    v.attr("title", "打印题目与答案")
+                    v.text("打印")
+                }
+                v.el("button", key: "theme", class: "tool tool--theme", label: "切换浅色 / 深色主题") { v =>
+                    v.attr("type", "button")
+                    v.attr("data-theme-toggle", "")
+                    v.attr("title", "切换浅色 / 深色模式")
+                    v.el("span", class: "theme-state theme-state--light") { v => v.text("☀ 浅色") }
+                    v.el("span", class: "theme-state theme-state--dark") { v => v.text("☾ 深色") }
+                }
+            }
+        }
+    }
+}
+
+priv fn draw_marked(text: str, terms: Vec<str>, mut v: web.View<Msg>) {
+    for p in pieces(text, terms) {
+        if p.hit {
+            v.mark { v => v.text(p.text) }
+        } else {
+            v.text(p.text)
+        }
+    }
+}
+
+priv fn draw_answer(s: State, i: u64, hidden: bool, mut v: web.View<Msg>) {
+    let e = s.entries[i]
+    let tag = if hidden { "button" } else { "div" }
+    let cls = if hidden { "card__a card__a--hidden" } else { "card__a" }
+    v.el(tag, key: "answer", class: cls) { v =>
+        if hidden {
+            v.attr("type", "button")
+            v.attr("aria-label", "显示答案")
+            v.on_click(.Reveal(i))
+        }
+        v.span(class: "card__a-label") { v => v.text("答案") }
+        if e.q.correct_answer.len() == 1u64 {
+            v.span(class: "card__a-text") { v =>
+                if hidden { v.attr("aria-hidden", "true") }
+                draw_marked(e.q.correct_answer[0].clone(), s.raw_terms.clone(), mut v)
+            }
+        } else {
+            v.ol(class: "card__a-list") { v =>
+                if hidden { v.attr("aria-hidden", "true") }
+                for j in 0..e.q.correct_answer.len() {
+                    let k = "a${j}"
+                    v.li(key: k) { v =>
+                        draw_marked(e.q.correct_answer[j].clone(), s.raw_terms.clone(), mut v)
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn draw_card(s: State, i: u64, mut v: web.View<Msg>) {
+    let e = s.entries[i]
+    let hidden = State.is_hidden(s, i)
+    v.li(key: e.q.id.clone(), class: "card") { v =>
+        v.span(class: "card__num tone-tabular") { v => v.text(e.q.id) }
+        v.div(class: "card__main") { v =>
+            v.p(class: "card__q tone-wrap-phrase") { v =>
+                draw_marked(e.q.question.clone(), s.raw_terms.clone(), mut v)
+            }
+            draw_answer(s, i, hidden, mut v)
+        }
+    }
+}
+
+priv fn draw_well(key: str, title: str, body: str, with_action: bool, mut v: web.View<Msg>) {
+    v.div(key: key, class: "well") { v =>
+        v.p(class: "well__title") { v => v.text(title) }
+        if !body.is_empty() {
+            v.p(class: "well__body") { v => v.text(body) }
+        }
+        if with_action {
+            v.button("well-action", "清空搜索", .ClearQuery, class: "btn btn--primary")
+        }
+    }
+}
+
+priv fn draw_results(s: State, mut v: web.View<Msg>) {
+    if s.load is .Failed {
+        v.div(key: "failed", class: "well") { v =>
+            v.p(class: "well__title") { v => v.text("无法加载题库数据") }
+            v.p(class: "well__body") { v => v.text("请通过本地服务或 GitHub Pages 访问后重试。") }
+            v.button("retry", "重试", .Retry, class: "btn btn--primary")
+        }
+        return
+    }
+    if s.load is .Waiting | .Busy {
+        v.div(key: "loading", class: "well") { v =>
+            v.p(class: "well__title") { v => v.text("正在加载题库…") }
+        }
+        return
+    }
+    if s.results.is_empty() {
+        let title = if s.entries.is_empty() { "题库为空" } else { "没有匹配的题目" }
+        let body = if s.entries.is_empty() { "" } else if State.has_query(s) { "换个关键词再试试。" } else { "" }
+        draw_well("empty", title, body, State.has_query(s), mut v)
+        return
+    }
+    v.ol(class: "results") { v =>
+        for i in 0..s.results.len() {
+            draw_card(s, s.results[i], mut v)
+        }
+    }
+}
+
+pub fn draw(s: State, mut v: web.View<Msg>) {
+    v.div(class: "shell") { v =>
+        draw_topbar(s, mut v)
+        v.main(class: "app") { v =>
+            draw_results(s, mut v)
+        }
+    }
+}
+
+pub fn render_state(s: State) -> str {
+    web.render_view<Msg> { v => draw(s, mut v) }
+}
+
+pub fn app() -> web.App<State, Msg, Props> {
+    web.App.from("bankq", init, draw, on).on_mount(on_mount).listen(listen).with(Props { data_url: "data/questions.json" })
+}
+
+@export("bw_call")
+pub fn bw_call(op: u32, h: u64, arg: u32, input: [u8], mut out: [u8]) -> u64 {
+    web.host.dispatch_prod(app(), op, h, arg, input, mut out)
+}

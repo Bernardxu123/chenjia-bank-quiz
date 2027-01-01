@@ -1,0 +1,58 @@
+namespace bankq_tool
+
+test "sha256_hex matches empty vector" {
+    assert sha256_hex("") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}
+
+test "sha256_hex matches abc vector" {
+    assert sha256_hex("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+}
+
+test "sha256_hex matches chinese vectors" {
+    assert sha256_hex("中文") == "72726d8818f693066ceb69afa364218b692e62ea92b385782363780f47529c21"
+    assert sha256_hex("国别风险") == "eb01c23eebffb77ad6e3f78987c00cc201f85b00e024359734df4118ee3e8615"
+    assert sha256_hex("银行职员考试题库") == "f2f3611202f586e4eacd55099fae85edc6897315f60f19c95de1c8a1bbd612d7"
+    assert sha256_hex("国别风险的主要类型包括转移风险、主权风险和市场风险等") == "212eb1e9d8c1a76645a04cdf196c0471383221688efa79b85447758c4592ea4f"
+}
+
+test "sha256_hex matches multi-block and padding boundary vectors" {
+    assert sha256_hex("The quick brown fox jumps over the lazy dog") == "d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592"
+    assert sha256_hex("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") == "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+    assert sha256_hex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") == "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318"
+    assert sha256_hex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") == "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a"
+    assert sha256_hex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") == "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb"
+}
+
+test "sha256_hex matches long input vectors" {
+    let as = ""
+    let i: u64 = 0
+    while i < 1000 {
+        as.push("a")
+        i += 1
+    }
+    assert sha256_hex(as) == "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3"
+    let zh = ""
+    let j: u64 = 0
+    while j < 200 {
+        zh.push("银行风险")
+        j += 1
+    }
+    assert zh.len() == 2400
+    assert sha256_hex(zh) == "34ad542f5647a71356ce7be8609a5d69b1dc1e9c4937742b33e40ffa87e037bd"
+}
+
+test "sha256_hex emits 64 lowercase hex digits" {
+    let out = sha256_hex("银行职员考试题库")
+    assert out.len() == 64
+    assert std.enc.is_lower_hex(out)
+}
+
+test "question_hash returns first 12 lowercase hex digits" {
+    assert question_hash("国别风险") == "eb01c23eebff"
+    assert question_hash("国别风险的主要类型包括转移风险、主权风险和市场风险等") == "212eb1e9d8c1"
+    assert question_hash("") == "e3b0c44298fc"
+    assert question_hash("abc") == "ba7816bf8f01"
+    assert question_hash("国别风险").len() == 12
+    assert std.enc.is_lower_hex(question_hash("银行职员考试题库"))
+    assert question_hash("国别风险") == sha256_hex("国别风险")[0..12]
+}

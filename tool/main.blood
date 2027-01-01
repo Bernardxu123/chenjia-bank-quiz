@@ -1,0 +1,343 @@
+namespace bankq_tool
+
+priv fn typst_str(s: str) -> str {
+    let out = "\""
+    let started = false
+    let pending_space = false
+    for c in s.chars() {
+        if c == 0x20u32 || c == 0x09u32 || c == 0x0Au32 || c == 0x0Du32 {
+            if started { pending_space = true }
+            continue
+        }
+        if pending_space {
+            out.push(" ")
+            pending_space = false
+        }
+        started = true
+        if c == 0x22u32 {
+            out.push("\\\"")
+        } else if c == 0x5Cu32 {
+            out.push("\\\\")
+        } else {
+            std.text.push_scalar(mut out, c)
+        }
+    }
+    out.push("\"")
+    out
+}
+
+priv fn pdf_head() -> str {
+    """
+#set document(title: "银行职员考试题库", author: "")
+#set page(
+  paper: "a4",
+  margin: (x: 19mm, top: 18mm, bottom: 20mm),
+  numbering: (..n) => context [第 #n.pos().first() 页 / 共 #counter(page).final().first() 页],
+  header: align(right)[#text(font: ("SimHei", "Microsoft YaHei"), size: 8pt, fill: rgb("#6f6a60"))[银行职员考试题库]],
+)
+#set text(font: ("SimSun", "Microsoft YaHei"), lang: "zh", region: "cn", size: 10.5pt, fill: rgb("#1b1a17"))
+#set par(justify: true, leading: 0.85em, spacing: 0.8em)
+#let sans = ("SimHei", "Microsoft YaHei")
+#let mono = ("Consolas", ..sans)
+#let green = rgb("#1f7a5c")
+#let answer_bg = rgb("#f1f7f3")
+#let answer_block(answers) = block(
+  breakable: false,
+  width: 100%,
+  fill: answer_bg,
+  stroke: (left: 2.5pt + green),
+  inset: (left: 9pt, right: 9pt, top: 5.5pt, bottom: 5.5pt),
+  radius: 2pt,
+)[
+  #text(font: sans, size: 9.2pt, weight: 600, fill: green)[答案]#h(0.55em)#if answers.len() == 1 [#text(font: sans, size: 10pt, weight: 600)[#answers.at(0)]] else [#text(font: sans, size: 9.8pt)[#enum(..answers.map(a => [#text(weight: 600)[#a]]), numbering: "1.", tight: true, indent: 0.5em, body-indent: 0.35em)]]
+]
+#let qcard(id, stem, answers) = block(breakable: false, width: 100%, below: 1.05em)[
+  #grid(columns: (2.2em, 1fr), column-gutter: 0.7em,
+    align(left + top)[#text(font: mono, size: 8.8pt, weight: 600, fill: rgb("#1f7a5c"))[#id]],
+    [#par[#stem]
+     #v(0.35em)
+     #answer_block(answers)],
+  )
+]
+"""
+}
+
+priv fn pdf_source(rows: Vec<Question>) -> str {
+    let out = pdf_head()
+    out.push("\n")
+    for r in rows {
+        out.push("#qcard(")
+        out.push(typst_str(r.id))
+        out.push(", ")
+        out.push(typst_str(r.question))
+        out.push(", (")
+        for j in 0..r.correct_answer.len() {
+            if j > 0u64 { out.push(", ") }
+            out.push(typst_str(r.correct_answer[j]))
+        }
+        out.push(",))\n")
+    }
+    out
+}
+
+priv fn find_blood() -> str needs { std.sys.Env, std.sys.Fs } {
+    let env = std.sys.Env.var("BLOOD")
+    if env is .Some(v) {
+        if !v.trim().is_empty() { return v.clone() }
+    }
+    let local = std.sys.Env.var("LOCALAPPDATA") ?? ""
+    if !local.is_empty() {
+        let p = std.path.join(local, "Programs/Blood/bin/blood.exe")
+        if std.sys.Fs.exists(p) ?? false { return p }
+    }
+    "blood"
+}
+
+priv fn find_typst() -> str needs { std.sys.Env, std.sys.Fs } {
+    let env = std.sys.Env.var("TYPST")
+    if env is .Some(v) {
+        if !v.trim().is_empty() { return v.clone() }
+    }
+    let local = std.sys.Env.var("LOCALAPPDATA") ?? ""
+    if !local.is_empty() {
+        let p = std.path.join(local, "Programs/Typst/bin/typst.exe")
+        if std.sys.Fs.exists(p) ?? false { return p }
+    }
+    "typst"
+}
+
+priv fn run_cmd(program: str, args: Vec<str>, cwd: str) -> bool needs { std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    let cmd = std.sys.command(program)
+    for a in args {
+        std.sys.arg(mut cmd, a)
+    }
+    if !cwd.is_empty() {
+        std.sys.in_dir(mut cmd, cwd)
+    }
+    match try std.sys.Process.run_status(cmd) {
+        .Ok(out) => {
+            if !out.stdout.trim().is_empty() {
+                std.sys.Stdio.write_out(out.stdout)?
+            }
+            if !out.stderr.trim().is_empty() {
+                std.sys.Stdio.eprintln(out.stderr.trim())
+            }
+            match out.status {
+                .Code { code } => code == 0u8,
+                _ => false,
+            }
+        },
+        .Err(err) => {
+            std.sys.Stdio.eprintln("无法启动 ${program}（${err.path}）")
+            false
+        },
+    }
+}
+
+priv fn write_markdown(root: str, rows: Vec<Question>) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out_dir = std.path.join(root, "output")
+    std.sys.Fs.make_dir_all(out_dir)?
+    let path = std.path.join(root, MD_REL)
+    std.sys.write_text(path, markdown_text(rows))?
+    true
+}
+
+priv fn write_pdf(root: str, rows: Vec<Question>) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    let out_dir = std.path.join(root, "output")
+    std.sys.Fs.make_dir_all(out_dir)?
+    let typ = std.path.join(root, TYP_REL)
+    let pdf = std.path.join(root, PDF_REL)
+    std.sys.write_text(typ, pdf_source(rows))?
+    let program = find_typst()
+    let args: Vec<str> = ["compile", typ.clone(), pdf.clone()]
+    let win_env = std.sys.Env.var("WINDIR")
+    if win_env is .Some(win) {
+        if !win.is_empty() {
+            let fonts = std.path.join(win, "Fonts")
+            if std.sys.Fs.exists(fonts) ?? false {
+                args.push("--font-path")
+                args.push(fonts)
+            }
+        }
+    }
+    if !run_cmd(program, args, root)? {
+        std.sys.Stdio.eprintln("Typst 编译失败；请确认已安装 Typst CLI（TYPST 环境变量、PATH 或 %LOCALAPPDATA%\\Programs\\Typst\\bin\\typst.exe）")
+        return false
+    }
+    let public_pdf = std.path.join(root, PUBLIC_PDF_REL)
+    let public_dir = std.path.join(root, "web/public/static")
+    std.sys.Fs.make_dir_all(public_dir)?
+    let _ = std.sys.Fs.copy_file(pdf, public_pdf)?
+    true
+}
+
+priv fn build_web(root: str) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    let qpath = std.path.join(root, "data/questions.json")
+    let pub_dir = std.path.join(root, "web/public/data")
+    let pub_data = std.path.join(root, "web/public/data/questions.json")
+    std.sys.Fs.make_dir_all(pub_dir)?
+    let _ = std.sys.Fs.copy_file(qpath, pub_data)?
+    let web_dir = std.path.join(root, "web")
+    let blood = find_blood()
+    let wasm_args: Vec<str> = ["build", "bankq_web.bw_call", "-o", "target/app.wasm", "--emit", "cdylib", "--target", "wasm32-unknown-unknown", "--opt", "z"]
+    if !run_cmd(blood, wasm_args, web_dir)? { return false }
+    let site_args: Vec<str> = ["build", "bankq_web.main", "-o", "target/site.exe"]
+    if !run_cmd(blood, site_args, web_dir)? { return false }
+    let site_exe = std.path.join(root, "web/target/site.exe")
+    let run_args: Vec<str> = ["dist"]
+    run_cmd(site_exe, run_args, web_dir)?
+}
+
+priv fn do_build(root: str, skip_web: bool, skip_md: bool, skip_pdf: bool) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let rows = load_questions(root)?
+    let _ = validate_questions(rows)
+    std.sys.Stdio.write_out("数据校验通过：${rows.len()} 题，编号 ${rows[0].id} ~ ${rows[rows.len() - 1u64].id}\n")?
+    if !skip_md {
+        let _ = write_markdown(root, rows)?
+        std.sys.Stdio.write_out("  Markdown → ${MD_REL}\n")?
+    }
+    if !skip_pdf {
+        if !write_pdf(root, rows)? { return 1u8 }
+        std.sys.Stdio.write_out("  PDF → ${PDF_REL}\n")?
+        std.sys.Stdio.write_out("  PDF 静态副本 → ${PUBLIC_PDF_REL}\n")?
+    }
+    if !skip_web {
+        if !build_web(root)? { return 1u8 }
+        std.sys.Stdio.write_out("  网页 → web/dist\n")?
+    }
+    std.sys.Stdio.write_out("构建完成\n")?
+    0u8
+}
+
+priv fn cmd_md(root: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let rows = load_questions(root)?
+    let _ = write_markdown(root, rows)?
+    std.sys.Stdio.write_out("Markdown → ${MD_REL}\n")?
+    0u8
+}
+
+priv fn cmd_pdf(root: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let rows = load_questions(root)?
+    if !write_pdf(root, rows)? { return 1u8 }
+    std.sys.Stdio.write_out("PDF → ${PDF_REL}\n")?
+    std.sys.Stdio.write_out("PDF 静态副本 → ${PUBLIC_PDF_REL}\n")?
+    0u8
+}
+
+priv fn cmd_web(root: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    if !build_web(root)? { return 1u8 }
+    std.sys.Stdio.write_out("网页 → web/dist\n")?
+    0u8
+}
+
+priv fn file_mtime(path: str) -> i64 needs { std.sys.Fs } fails { std.sys.IoError } {
+    let st = std.sys.Fs.stat(path)?
+    st.modified.ns
+}
+
+priv fn stale(root: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    let tool_files: Vec<str> = [
+        std.path.join(root, "data/questions.json"),
+        std.path.join(root, "tool/package.blood"),
+        std.path.join(root, "tool/main.blood"),
+        std.path.join(root, "tool/core.blood"),
+        std.path.join(root, "tool/normalize.blood"),
+        std.path.join(root, "tool/sha256.blood"),
+        std.path.join(root, "web/package.blood"),
+        std.path.join(root, "web/package.lock"),
+        std.path.join(root, "web/model.blood"),
+        std.path.join(root, "web/app.blood"),
+        std.path.join(root, "web/site.blood"),
+        std.path.join(root, "web/styles/app.css"),
+        std.path.join(root, "web/public/site.js"),
+        std.path.join(root, "web/public/favicon.svg"),
+    ]
+    let outputs: Vec<str> = [
+        std.path.join(root, MD_REL),
+        std.path.join(root, PDF_REL),
+        std.path.join(root, TYP_REL),
+        std.path.join(root, PUBLIC_PDF_REL),
+        std.path.join(root, "web/dist/index.html"),
+    ]
+    for p in outputs {
+        if !(std.sys.Fs.exists(p) ?? false) { return true }
+    }
+    let newest_input: i64 = 0i64
+    for p in tool_files {
+        if std.sys.Fs.exists(p) ?? false {
+            let m = file_mtime(p)?
+            if m > newest_input { newest_input = m }
+        }
+    }
+    let oldest_output: i64 = 9223372036854775807i64
+    for p in outputs {
+        let m = file_mtime(p)?
+        if m < oldest_output { oldest_output = m }
+    }
+    newest_input > oldest_output
+}
+
+priv fn cmd_ensure(root: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    if stale(root)? {
+        std.sys.Stdio.write_out("检测到数据或源码有更新，重新构建题库、文档与网页…\n")?
+        do_build(root, false, false, false)?
+    } else {
+        std.sys.Stdio.write_out("题库与网页已是最新，无需重建\n")?
+        0u8
+    }
+}
+
+priv fn help_text() -> str {
+    "用法：\n  bankq_tool help\n  bankq_tool merge <识别结果.json...> --batch batch_02\n  bankq_tool md\n  bankq_tool pdf\n  bankq_tool web\n  bankq_tool build [--skip-web] [--skip-md] [--skip-pdf]\n  bankq_tool ensure\n"
+}
+
+priv fn dispatch(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    if args.is_empty() {
+        std.sys.Stdio.write_out(help_text())?
+        return 0u8
+    }
+    let root = project_root()?
+    let cmd = args[0].clone()
+    let rest = args.slice(1u64, args.len())
+    if cmd == "help" || cmd == "--help" || cmd == "-h" {
+        std.sys.Stdio.write_out(help_text())?
+        0u8
+    } else if cmd == "merge" {
+        cmd_merge(root, rest)?
+    } else if cmd == "md" {
+        cmd_md(root)?
+    } else if cmd == "pdf" {
+        cmd_pdf(root)?
+    } else if cmd == "web" {
+        cmd_web(root)?
+    } else if cmd == "build" {
+        let skip_web = false
+        let skip_md = false
+        let skip_pdf = false
+        for a in rest {
+            if a == "--skip-web" { skip_web = true }
+            else if a == "--skip-md" { skip_md = true }
+            else if a == "--skip-pdf" { skip_pdf = true }
+            else { assert false }
+        }
+        do_build(root, skip_web, skip_md, skip_pdf)?
+    } else if cmd == "ensure" {
+        cmd_ensure(root)?
+    } else {
+        std.sys.Stdio.eprintln("未知命令：${cmd}")
+        std.sys.Stdio.write_out(help_text())?
+        1u8
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        dispatch(args) catch {
+            _ => {
+                std.sys.Stdio.eprintln("命令失败，详见上方信息。")
+                1u8
+            }
+        }
+    }
+}

@@ -1,0 +1,361 @@
+namespace bankq_tool
+
+@derive(Eq, Show, std.Json)
+pub struct Question {
+    pub id: str = ""
+    pub batch: str = ""
+    pub question_hash: str = ""
+    pub type: str = ""
+    pub category: str = ""
+    pub keywords: Vec<str> = []
+    pub question: str = ""
+    pub correct_answer: Vec<str> = []
+    pub explanation: str = ""
+}
+
+@derive(Eq, Show, std.Json)
+pub struct RawQuestion {
+    pub type: str = ""
+    pub category: str = ""
+    pub keywords: Vec<str> = []
+    pub question: str = ""
+    pub correct_answer: Vec<str> = []
+    pub explanation: str = ""
+    pub batch: str = ""
+}
+
+priv const DOC_TITLE: str = "银行职员考试题库"
+priv const MD_REL: str = "output/银行职员考试题库.md"
+priv const PDF_REL: str = "output/银行职员考试题库_A4.pdf"
+priv const TYP_REL: str = "output/银行职员考试题库_A4.typ"
+priv const PUBLIC_PDF_REL: str = "web/public/static/银行职员考试题库_A4.pdf"
+
+priv fn project_root() -> str needs { std.sys.Process, std.sys.Fs } fails { std.sys.IoError } {
+    let flavor = std.path.host_flavor()
+    let exe = std.sys.Process.self_path()?
+    let p1 = std.path.parent_in(flavor, exe) ?? "."
+    let p2 = std.path.parent_in(flavor, p1) ?? "."
+    let p3 = std.path.parent_in(flavor, p2) ?? "."
+    if std.sys.Fs.exists(std.path.join(p3, "data/questions.json")) ?? false {
+        return p3
+    }
+    "."
+}
+
+priv fn all_digits(s: str) -> bool {
+    if s.is_empty() { return false }
+    for c in s.chars() {
+        if c < 0x30u32 || c > 0x39u32 { return false }
+    }
+    true
+}
+
+priv fn valid_batch(s: str) -> bool {
+    if !s.starts_with("batch_") { return false }
+    let rest = s[6u64..s.len()]
+    rest.len() >= 2u64 && all_digits(rest)
+}
+
+priv fn valid_id(s: str) -> bool {
+    if s.len() < 3u64 || !all_digits(s) { return false }
+    for c in s.chars() {
+        if c != 0x30u32 { return true }
+    }
+    false
+}
+
+priv fn valid_hex12(s: str) -> bool {
+    if s.len() != 12u64 { return false }
+    for c in s.chars() {
+        let digit = c >= 0x30u32 && c <= 0x39u32
+        let lower = c >= 0x61u32 && c <= 0x66u32
+        if !(digit || lower) { return false }
+    }
+    true
+}
+
+priv fn validate_content(t: str, category: str, keywords: Vec<str>, question: str, answers: Vec<str>, explanation: str) {
+    let type_ok = t == "单选题" || t == "多选题" || t == "判断题" || t == "其他"
+    assert type_ok
+    assert !category.trim().is_empty()
+    assert keywords.len() >= 2u64 && keywords.len() <= 5u64
+    for i in 0..keywords.len() {
+        assert !keywords[i].trim().is_empty()
+        assert !keywords[i].contains("\n")
+        for j in 0..i {
+            assert keywords[i] != keywords[j]
+        }
+    }
+    assert !question.trim().is_empty()
+    assert !question.contains("\n")
+    assert !question.contains("\r")
+    assert !answers.is_empty()
+    for i in 0..answers.len() {
+        assert !answers[i].trim().is_empty()
+        assert !answers[i].contains("\n")
+        assert !answers[i].contains("\r")
+        for j in 0..i {
+            assert answers[i] != answers[j]
+        }
+    }
+    if t == "判断题" {
+        assert answers.len() == 1u64
+        assert answers[0] == "正确" || answers[0] == "错误"
+    }
+    if t == "单选题" {
+        assert answers.len() == 1u64
+    }
+    let _ = explanation
+}
+
+priv fn validate_raw_record(r: RawQuestion) {
+    validate_content(r.type, r.category, r.keywords, r.question, r.correct_answer, r.explanation)
+}
+
+priv fn validate_question_record(q: Question) {
+    assert valid_id(q.id)
+    assert valid_batch(q.batch)
+    assert valid_hex12(q.question_hash)
+    validate_content(q.type, q.category, q.keywords, q.question, q.correct_answer, q.explanation)
+    let norm = normalize(q.question)
+    assert !norm.is_empty()
+    let expected = question_hash(norm)
+    assert q.question_hash == expected
+}
+
+priv fn check_question_keys(keys: buf<str>) -> bool {
+    if keys.len() != 9u64 { return false }
+    let n_id: u64 = 0u64
+    let n_batch: u64 = 0u64
+    let n_hash: u64 = 0u64
+    let n_type: u64 = 0u64
+    let n_cat: u64 = 0u64
+    let n_kw: u64 = 0u64
+    let n_q: u64 = 0u64
+    let n_a: u64 = 0u64
+    let n_exp: u64 = 0u64
+    for i in 0..keys.len() {
+        let k = keys[i]
+        if k == "id" { n_id += 1u64 }
+        else if k == "batch" { n_batch += 1u64 }
+        else if k == "question_hash" { n_hash += 1u64 }
+        else if k == "type" { n_type += 1u64 }
+        else if k == "category" { n_cat += 1u64 }
+        else if k == "keywords" { n_kw += 1u64 }
+        else if k == "question" { n_q += 1u64 }
+        else if k == "correct_answer" { n_a += 1u64 }
+        else if k == "explanation" { n_exp += 1u64 }
+        else { return false }
+    }
+    n_id == 1u64 && n_batch == 1u64 && n_hash == 1u64 && n_type == 1u64 && n_cat == 1u64 && n_kw == 1u64 && n_q == 1u64 && n_a == 1u64 && n_exp == 1u64
+}
+
+priv fn check_raw_keys(keys: buf<str>) -> bool {
+    if keys.len() != 6u64 && keys.len() != 7u64 { return false }
+    let n_batch: u64 = 0u64
+    let n_type: u64 = 0u64
+    let n_cat: u64 = 0u64
+    let n_kw: u64 = 0u64
+    let n_q: u64 = 0u64
+    let n_a: u64 = 0u64
+    let n_exp: u64 = 0u64
+    for i in 0..keys.len() {
+        let k = keys[i]
+        if k == "batch" { n_batch += 1u64 }
+        else if k == "type" { n_type += 1u64 }
+        else if k == "category" { n_cat += 1u64 }
+        else if k == "keywords" { n_kw += 1u64 }
+        else if k == "question" { n_q += 1u64 }
+        else if k == "correct_answer" { n_a += 1u64 }
+        else if k == "explanation" { n_exp += 1u64 }
+        else { return false }
+    }
+    n_batch <= 1u64 && n_type == 1u64 && n_cat == 1u64 && n_kw == 1u64 && n_q == 1u64 && n_a == 1u64 && n_exp == 1u64
+}
+
+priv fn validate_question_document(text: str) -> bool fails { std.json.Bad } {
+    let root = std.json.Value.parse(text)?
+    match root {
+        .List { items } => {
+            if items.len() == 0u64 { return false }
+            for i in 0..items.len() {
+                let ok = match items[i] {
+                    .Object { keys, .. } => check_question_keys(keys),
+                    _ => false,
+                }
+                if !ok { return false }
+            }
+            true
+        },
+        _ => false,
+    }
+}
+
+priv fn validate_raw_document(text: str) -> bool fails { std.json.Bad } {
+    let root = std.json.Value.parse(text)?
+    match root {
+        .List { items } => {
+            if items.len() == 0u64 { return false }
+            for i in 0..items.len() {
+                let ok = match items[i] {
+                    .Object { keys, .. } => check_raw_keys(keys),
+                    _ => false,
+                }
+                if !ok { return false }
+            }
+            true
+        },
+        _ => false,
+    }
+}
+
+priv fn id_num(s: str) -> u64 {
+    std.text.parse_u64(s) ?? 0u64
+}
+
+priv fn format_id(n: u64) -> str {
+    let s = std.text.show(n)
+    if s.len() >= 3u64 { return s }
+    if s.len() == 2u64 { return "0${s}" }
+    "00${s}"
+}
+
+priv fn validate_questions(rows: Vec<Question>) -> bool {
+    if rows.is_empty() { return false }
+    for i in 0..rows.len() {
+        validate_question_record(rows[i])
+        for j in 0..i {
+            assert rows[i].id != rows[j].id
+            assert rows[i].question_hash != rows[j].question_hash
+        }
+    }
+    for i in 1..rows.len() {
+        let prev = id_num(rows[i - 1u64].id)
+        let cur = id_num(rows[i].id)
+        assert cur > prev
+    }
+    true
+}
+
+priv fn load_questions(root: str) -> Vec<Question> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let path = std.path.join(root, "data/questions.json")
+    let text = std.sys.Fs.read_text(path)?
+    assert validate_question_document(text)?
+    let rows = std.json.decode<Vec<Question>>(text)?
+    let _ = validate_questions(rows)
+    rows
+}
+
+priv fn save_questions(root: str, rows: Vec<Question>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let path = std.path.join(root, "data/questions.json")
+    let text = std.json.encode_pretty<Vec<Question>>(rows)
+    let out = text.clone()
+    out.push("\n")
+    std.sys.write_text(path, out)?
+}
+
+priv fn next_id(rows: Vec<Question>) -> u64 {
+    let max_id: u64 = 0u64
+    for r in rows {
+        let n = id_num(r.id)
+        if n > max_id { max_id = n }
+    }
+    max_id + 1u64
+}
+
+priv fn cmd_merge(root: str, args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let files: Vec<str> = []
+    let batch = ""
+    let i: u64 = 0u64
+    while i < args.len() {
+        let a = args[i].clone()
+        if a == "--batch" {
+            i += 1u64
+            assert i < args.len()
+            batch = args[i].clone()
+        } else if a.starts_with("--") {
+            assert false
+        } else {
+            files.push(a)
+        }
+        i += 1u64
+    }
+    assert valid_batch(batch)
+    assert !files.is_empty()
+    let rows = load_questions(root)?
+    let _ = validate_questions(rows)
+    let added: u64 = 0u64
+    let skipped: u64 = 0u64
+    let next = next_id(rows)
+    for f in files {
+        let path = if std.sys.Fs.exists(f) ?? false { f.clone() } else { std.path.join(root, f) }
+        let text = std.sys.Fs.read_text(path)?
+        assert validate_raw_document(text)?
+        let recs = std.json.decode<Vec<RawQuestion>>(text)?
+        for r in recs {
+            validate_raw_record(r)
+            if !r.batch.is_empty() {
+                assert r.batch == batch
+            }
+            let h = question_hash(normalize(r.question))
+            let dup = {
+                let found = false
+                for row in rows {
+                    if row.question_hash == h { found = true }
+                }
+                found
+            }
+            if dup {
+                skipped += 1u64
+                std.sys.Stdio.eprintln("  跳过（题干重复）${h}  ${r.question.trim()}")
+                continue
+            }
+            let new_id = format_id(next)
+            let q = Question {
+                id: new_id.clone(),
+                batch: batch.clone(),
+                question_hash: h.clone(),
+                type: r.type.clone(),
+                category: r.category.trim().clone(),
+                keywords: r.keywords.clone(),
+                question: r.question.trim().clone(),
+                correct_answer: r.correct_answer.clone(),
+                explanation: r.explanation.trim().clone(),
+            }
+            validate_question_record(q)
+            rows.push(move q)
+            next += 1u64
+            added += 1u64
+            std.sys.Stdio.write_out("  + ${new_id}  [${r.category.trim()}] ${r.question.trim()}\n")?
+        }
+    }
+    let _ = validate_questions(rows)
+    save_questions(root, rows)?
+    std.sys.Stdio.write_out("合并完成：新增 ${added} 题，跳过 ${skipped} 题，题库共 ${rows.len()} 题，编号 ${rows[0].id} ~ ${rows[rows.len() - 1u64].id}\n")?
+    0u8
+}
+
+priv fn markdown_text(rows: Vec<Question>) -> str {
+    let out = "# ${DOC_TITLE}\n\n"
+    for r in rows {
+        out.push("## ${r.id}\n\n")
+        out.push(r.question)
+        out.push("\n\n")
+        if r.correct_answer.len() == 1u64 {
+            out.push("**答案：** ")
+            out.push(r.correct_answer[0])
+            out.push("\n\n")
+        } else {
+            out.push("**答案：**\n\n")
+            for j in 0..r.correct_answer.len() {
+                out.push("${j + 1u64}. ")
+                out.push(r.correct_answer[j])
+                out.push("\n")
+            }
+            out.push("\n")
+        }
+    }
+    let res = out.trim_end()
+    res.push("\n")
+    res
+}

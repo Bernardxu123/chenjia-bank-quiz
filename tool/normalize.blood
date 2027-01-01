@@ -1,0 +1,37 @@
+namespace bankq_tool
+
+priv fn drop_char(c: u32) -> bool {
+    if c < 0x80u32 {
+        let digit = c >= 0x30u32 && c <= 0x39u32
+        let upper = c >= 0x41u32 && c <= 0x5Au32
+        let lower = c >= 0x61u32 && c <= 0x7Au32
+        return !(digit || upper || lower)
+    }
+    if c == 0xA0u32 || c == 0xA1u32 || c == 0xABu32 || c == 0xB7u32 || c == 0xBBu32 || c == 0xBFu32 { return true }
+    if c >= 0x2000u32 && c <= 0x206Fu32 { return true }
+    if c >= 0x3000u32 && c <= 0x303Fu32 { return true }
+    if c >= 0xFF01u32 && c <= 0xFF0Fu32 { return true }
+    if c >= 0xFF1Au32 && c <= 0xFF20u32 { return true }
+    if c >= 0xFF3Bu32 && c <= 0xFF40u32 { return true }
+    if c >= 0xFF5Bu32 && c <= 0xFF65u32 { return true }
+    if c >= 0xFFE0u32 && c <= 0xFFE6u32 { return true }
+    false
+}
+
+priv fn fold_char(c: u32) -> u32 {
+    let u: u32 = c
+    if u >= 0x41u32 && u <= 0x5Au32 { return (u + 0x20u32) }
+    if u >= 0xFF10u32 && u <= 0xFF19u32 { return (u - 0xFEE0u32) }
+    if u >= 0xFF21u32 && u <= 0xFF3Au32 { return (u - 0xFEC0u32) }
+    if u >= 0xFF41u32 && u <= 0xFF5Au32 { return (u - 0xFEE0u32) }
+    c
+}
+
+pub fn normalize(s: str) -> str {
+    let out = ""
+    for c in s.chars() {
+        if drop_char(c) { continue }
+        std.text.push_scalar(mut out, fold_char(c))
+    }
+    out
+}

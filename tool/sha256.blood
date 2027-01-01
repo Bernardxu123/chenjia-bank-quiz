@@ -1,0 +1,10 @@
+namespace bankq_tool
+
+pub fn sha256_hex(text: str) -> str {
+    std.enc.hex_32(std.crypto.sha256(std.bytes.of_str(text)))
+}
+
+pub fn question_hash(normalized_stem: str) -> str {
+    let full = sha256_hex(normalized_stem)
+    full[0..12].clone()
+}
