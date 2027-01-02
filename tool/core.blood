@@ -14,8 +14,6 @@ pub struct Question {
     pub question: str = ""
     pub options: Vec<OptionItem> = []
     pub correct_keys: Vec<str> = []
-    pub user_selected_keys: Vec<str> = []
-    pub is_mistake: bool = false
 }
 
 @derive(Eq, Show, std.Json)
@@ -24,8 +22,6 @@ pub struct RawQuestion {
     pub question: str = ""
     pub options: Vec<OptionItem> = []
     pub correct_keys: Vec<str> = []
-    pub user_selected_keys: Vec<str> = []
-    pub is_mistake: Option<bool> = .None
 }
 
 priv const DOC_TITLE: str = "银行职员考试题库"
@@ -86,18 +82,6 @@ pub fn has_key(keys: Vec<str>, target: str) -> bool {
     false
 }
 
-priv fn same_key_set(a: Vec<str>, b: Vec<str>) -> bool {
-    if a.len() != b.len() { return false }
-    for k in a {
-        if !has_key(b, k) { return false }
-    }
-    true
-}
-
-pub fn compute_mistake(correct_keys: Vec<str>, user_selected_keys: Vec<str>) -> bool {
-    !user_selected_keys.is_empty() && !same_key_set(correct_keys, user_selected_keys)
-}
-
 priv fn has_leading_zero_ten_digit_id(s: str) -> bool {
     let run: u64 = 0u64
     let starts_zero = false
@@ -139,8 +123,8 @@ priv fn contains_forbidden_privacy_token(text: str) -> bool {
     has_leading_zero_ten_digit_id(text)
 }
 
-priv fn validate_keys_in_options(keys: Vec<str>, options: Vec<OptionItem>, allow_empty: bool) {
-    if !allow_empty { assert !keys.is_empty() }
+priv fn validate_keys_in_options(keys: Vec<str>, options: Vec<OptionItem>) {
+    assert !keys.is_empty()
     for i in 0..keys.len() {
         let k = keys[i]
         assert !k.is_empty()
@@ -155,7 +139,7 @@ priv fn validate_keys_in_options(keys: Vec<str>, options: Vec<OptionItem>, allow
     }
 }
 
-priv fn validate_content(keywords: Vec<str>, question: str, options: Vec<OptionItem>, correct_keys: Vec<str>, user_selected_keys: Vec<str>) {
+priv fn validate_content(keywords: Vec<str>, question: str, options: Vec<OptionItem>, correct_keys: Vec<str>) {
     assert keywords.len() >= 2u64 && keywords.len() <= 5u64
     for i in 0..keywords.len() {
         assert !keywords[i].trim().is_empty()
@@ -179,23 +163,17 @@ priv fn validate_content(keywords: Vec<str>, question: str, options: Vec<OptionI
         assert !opt.text.contains("\r")
         assert !contains_forbidden_privacy_token(opt.text)
     }
-    validate_keys_in_options(correct_keys, options, false)
-    validate_keys_in_options(user_selected_keys, options, true)
+    validate_keys_in_options(correct_keys, options)
 }
 
 priv fn validate_raw_record(r: RawQuestion) {
-    validate_content(r.keywords, r.question, r.options, r.correct_keys, r.user_selected_keys)
-    let expected_mistake = compute_mistake(r.correct_keys, r.user_selected_keys)
-    if r.is_mistake is .Some(flag) {
-        assert flag == expected_mistake
-    }
+    validate_content(r.keywords, r.question, r.options, r.correct_keys)
 }
 
 priv fn validate_question_record(q: Question) {
     assert valid_id(q.id)
     assert valid_hex12(q.question_hash)
-    validate_content(q.keywords, q.question, q.options, q.correct_keys, q.user_selected_keys)
-    assert q.is_mistake == compute_mistake(q.correct_keys, q.user_selected_keys)
+    validate_content(q.keywords, q.question, q.options, q.correct_keys)
     let norm = normalize(q.question)
     assert !norm.is_empty()
     let expected = question_hash(norm)
@@ -238,15 +216,13 @@ priv fn check_options_array(keys: buf<str>, values: buf<std.json.Value>) -> bool
 }
 
 priv fn check_question_keys(keys: buf<str>, values: buf<std.json.Value>) -> bool {
-    if keys.len() != 8u64 { return false }
+    if keys.len() != 6u64 { return false }
     let n_id: u64 = 0u64
     let n_hash: u64 = 0u64
     let n_kw: u64 = 0u64
     let n_q: u64 = 0u64
     let n_opts: u64 = 0u64
     let n_ck: u64 = 0u64
-    let n_uk: u64 = 0u64
-    let n_m: u64 = 0u64
     for i in 0..keys.len() {
         let k = keys[i]
         if k == "id" { n_id += 1u64 }
@@ -255,35 +231,29 @@ priv fn check_question_keys(keys: buf<str>, values: buf<std.json.Value>) -> bool
         else if k == "question" { n_q += 1u64 }
         else if k == "options" { n_opts += 1u64 }
         else if k == "correct_keys" { n_ck += 1u64 }
-        else if k == "user_selected_keys" { n_uk += 1u64 }
-        else if k == "is_mistake" { n_m += 1u64 }
         else { return false }
     }
-    if !(n_id == 1u64 && n_hash == 1u64 && n_kw == 1u64 && n_q == 1u64 && n_opts == 1u64 && n_ck == 1u64 && n_uk == 1u64 && n_m == 1u64) {
+    if !(n_id == 1u64 && n_hash == 1u64 && n_kw == 1u64 && n_q == 1u64 && n_opts == 1u64 && n_ck == 1u64) {
         return false
     }
     check_options_array(keys, values)
 }
 
 priv fn check_raw_keys(keys: buf<str>, values: buf<std.json.Value>) -> bool {
-    if keys.len() != 5u64 && keys.len() != 6u64 { return false }
+    if keys.len() != 4u64 { return false }
     let n_kw: u64 = 0u64
     let n_q: u64 = 0u64
     let n_opts: u64 = 0u64
     let n_ck: u64 = 0u64
-    let n_uk: u64 = 0u64
-    let n_m: u64 = 0u64
     for i in 0..keys.len() {
         let k = keys[i]
         if k == "keywords" { n_kw += 1u64 }
         else if k == "question" { n_q += 1u64 }
         else if k == "options" { n_opts += 1u64 }
         else if k == "correct_keys" { n_ck += 1u64 }
-        else if k == "user_selected_keys" { n_uk += 1u64 }
-        else if k == "is_mistake" { n_m += 1u64 }
         else { return false }
     }
-    if !(n_kw == 1u64 && n_q == 1u64 && n_opts == 1u64 && n_ck == 1u64 && n_uk == 1u64 && n_m <= 1u64) {
+    if !(n_kw == 1u64 && n_q == 1u64 && n_opts == 1u64 && n_ck == 1u64) {
         return false
     }
     check_options_array(keys, values)
@@ -420,7 +390,6 @@ priv fn cmd_merge(root: str, args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.S
                 continue
             }
             let new_id = format_id(next)
-            let mistake = compute_mistake(r.correct_keys, r.user_selected_keys)
             let q = Question {
                 id: new_id.clone(),
                 question_hash: h.clone(),
@@ -428,8 +397,6 @@ priv fn cmd_merge(root: str, args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.S
                 question: r.question.trim().clone(),
                 options: r.options.clone(),
                 correct_keys: r.correct_keys.clone(),
-                user_selected_keys: r.user_selected_keys.clone(),
-                is_mistake: mistake,
             }
             validate_question_record(q)
             rows.push(move q)
@@ -444,31 +411,15 @@ priv fn cmd_merge(root: str, args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.S
     0u8
 }
 
-pub fn mistake_count(rows: Vec<Question>) -> u64 {
-    let n: u64 = 0u64
-    for r in rows {
-        if r.is_mistake { n += 1u64 }
-    }
-    n
-}
-
 pub fn markdown_text(rows: Vec<Question>) -> str {
     let out = "# ${DOC_TITLE}\n\n"
     for r in rows {
-        if r.is_mistake {
-            out.push("## ${r.id} [错题]\n\n")
-        } else {
-            out.push("## ${r.id}\n\n")
-        }
+        out.push("## ${r.id}\n\n")
         out.push(r.question)
         out.push("\n\n")
         for opt in r.options {
-            let is_correct = has_key(r.correct_keys, opt.key)
-            let is_wrong_pick = !is_correct && has_key(r.user_selected_keys, opt.key)
-            if is_correct {
+            if has_key(r.correct_keys, opt.key) {
                 out.push("- **${opt.key}. ${opt.text} ✅**\n")
-            } else if is_wrong_pick {
-                out.push("- ${opt.key}. ${opt.text} ❌（曾误选）\n")
             } else {
                 out.push("- ${opt.key}. ${opt.text}\n")
             }

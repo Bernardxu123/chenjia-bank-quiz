@@ -3,16 +3,16 @@
   "runtime": "/assets/blood-boot.afcefcef8239.js",
   "tap_runtime": "",
   "boot_runtime": "/assets/blood-boot.afcefcef8239.js",
-  "bytes": {"runtime_js":{"raw":32457,"gzip":11926},"lazy_js":{"raw":47680,"gzip":17306},"user_js":{"raw":7540,"gzip":2537},"wasm":{"raw":218848,"gzip":87619}},
+  "bytes": {"runtime_js":{"raw":32457,"gzip":11926},"lazy_js":{"raw":47680,"gzip":17306},"user_js":{"raw":5771,"gzip":2090},"wasm":{"raw":205505,"gzip":82816}},
   "assets": {
-    "app.css": "/assets/app.dbe6a1ee5cb7.css",
-    "app.wasm": "/assets/app.2ff245f62c0c.wasm",
+    "app.css": "/assets/app.7add9c04f8bd.css",
+    "app.wasm": "/assets/app.1a947fa79c1b.wasm",
     "blood-motion.js": "/assets/blood-motion.330bb8404604.js",
     "blood-net.js": "/assets/blood-net.a3f5ff3598bd.js",
     "blood-host.js": "/assets/blood-host.14a0cddfd520.js",
     "blood-boot.js": "/assets/blood-boot.afcefcef8239.js"
   },
   "pages": [
-    {"route":"/","file":"index.html","tier":2,"html_bytes":4613,"js_bytes":39997,"runtime_js_bytes":32457,"lazy_js_bytes":47680,"user_js_bytes":7540,"wasm_bytes":218848,"islands":1}
+    {"route":"/","file":"index.html","tier":2,"html_bytes":4228,"js_bytes":38228,"runtime_js_bytes":32457,"lazy_js_bytes":47680,"user_js_bytes":5771,"wasm_bytes":205505,"islands":1}
   ]
 }

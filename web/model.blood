@@ -14,14 +14,6 @@ pub struct Question {
     pub question: str = ""
     pub options: Vec<OptionItem> = []
     pub correct_keys: Vec<str> = []
-    pub user_selected_keys: Vec<str> = []
-    pub is_mistake: bool = false
-}
-
-@derive(Eq, Show, std.Json)
-pub struct MistakePrefs {
-    pub added: Vec<str> = []
-    pub removed: Vec<str> = []
 }
 
 @derive(Eq, Show, Default, web.Wire)
@@ -61,10 +53,7 @@ pub struct State {
     pub query: str
     pub raw_terms: Vec<str>
     pub terms: Vec<str>
-    pub only_mistakes: bool
     pub mode: Mode
-    pub local_added: Vec<str>
-    pub local_removed: Vec<str>
     pub results: Vec<u64>
 }
 
@@ -73,12 +62,6 @@ pub fn has_str(xs: Vec<str>, target: str) -> bool {
         if x == target { return true }
     }
     false
-}
-
-priv fn add_unique(mut xs: Vec<str>, target: str) {
-    if !has_str(xs, target) {
-        xs.push(target.clone())
-    }
 }
 
 priv fn remove_str(mut xs: Vec<str>, target: str) {
@@ -175,10 +158,7 @@ pub fn State.initial(move p: Props) -> State {
         query: "",
         raw_terms: [],
         terms: [],
-        only_mistakes: false,
         mode: .Recite,
-        local_added: [],
-        local_removed: [],
         results: [],
     }
 }
@@ -214,110 +194,31 @@ pub fn State.refresh_terms(mut s: State) {
     s.terms = move terms
 }
 
-pub fn is_effective_mistake(s: State, q: Question) -> bool {
-    if has_str(s.local_added, q.id) { return true }
-    if has_str(s.local_removed, q.id) { return false }
-    q.is_mistake
-}
-
-pub fn mistake_count(s: State) -> u64 {
-    let n: u64 = 0u64
-    for e in s.entries {
-        if is_effective_mistake(s, e.q) { n += 1u64 }
-    }
-    n
-}
-
-pub fn State.mark_mistake(mut s: State, id: str) {
-    remove_str(mut s.local_removed, id)
-    add_unique(mut s.local_added, id)
-    State.rerun(mut s)
-}
-
-pub fn State.toggle_mistake(mut s: State, id: str) {
-    let orig = false
-    for e in s.entries {
-        if e.q.id == id { orig = e.q.is_mistake }
-    }
-    let currently = if has_str(s.local_added, id) {
-        true
-    } else if has_str(s.local_removed, id) {
-        false
-    } else {
-        orig
-    }
-    if currently {
-        remove_str(mut s.local_added, id)
-        if orig {
-            add_unique(mut s.local_removed, id)
-        }
-    } else {
-        remove_str(mut s.local_removed, id)
-        add_unique(mut s.local_added, id)
-    }
-    State.rerun(mut s)
-}
-
-pub fn State.encode_mistakes(s: State) -> str {
-    std.json.encode<MistakePrefs>(MistakePrefs {
-        added: s.local_added.clone(),
-        removed: s.local_removed.clone(),
-    })
-}
-
-pub fn State.apply_mistakes_json(mut s: State, raw: str) {
-    match try std.json.decode<MistakePrefs>(raw) {
-        .Ok(prefs) => {
-            s.local_added = prefs.added.clone()
-            s.local_removed = prefs.removed.clone()
-            State.rerun(mut s)
-        },
-        .Err(_) => (),
-    }
-}
-
-pub fn State.set_only_mistakes(mut s: State, on: bool) {
-    s.only_mistakes = on
-    State.rerun(mut s)
-}
-
 pub fn State.set_mode(mut s: State, m: Mode) {
     s.mode = m
 }
 
-pub fn State.pick_option(mut s: State, entry_idx: u64, key: str) -> bool {
-    if entry_idx >= s.entries.len() { return false }
-    if s.entries[entry_idx].quiz.submitted { return false }
+pub fn State.pick_option(mut s: State, entry_idx: u64, key: str) {
+    if entry_idx >= s.entries.len() { return }
+    if s.entries[entry_idx].quiz.submitted { return }
     if is_multi(s.entries[entry_idx].q) {
         toggle_str(mut s.entries[entry_idx].quiz.selected, key)
-        return false
+        return
     }
     let picked: Vec<str> = [key.clone()]
     let ok = same_key_set(picked, s.entries[entry_idx].q.correct_keys)
     s.entries[entry_idx].quiz.selected = move picked
     s.entries[entry_idx].quiz.submitted = true
     s.entries[entry_idx].quiz.is_correct = ok
-    if !ok {
-        let qid = s.entries[entry_idx].q.id.clone()
-        State.mark_mistake(mut s, qid)
-        return true
-    }
-    false
 }
 
-pub fn State.submit_multi(mut s: State, entry_idx: u64) -> bool {
-    if entry_idx >= s.entries.len() { return false }
-    if s.entries[entry_idx].quiz.submitted { return false }
-    if s.entries[entry_idx].quiz.selected.is_empty() { return false }
+pub fn State.submit_multi(mut s: State, entry_idx: u64) {
+    if entry_idx >= s.entries.len() { return }
+    if s.entries[entry_idx].quiz.submitted { return }
+    if s.entries[entry_idx].quiz.selected.is_empty() { return }
     let ok = same_key_set(s.entries[entry_idx].quiz.selected, s.entries[entry_idx].q.correct_keys)
     s.entries[entry_idx].quiz.submitted = true
     s.entries[entry_idx].quiz.is_correct = ok
-    if !ok {
-        let qid = s.entries[entry_idx].q.id.clone()
-        State.mark_mistake(mut s, qid)
-        return true
-    }
-    false
 }
 
 pub fn State.reset_quiz(mut s: State, entry_idx: u64) {
@@ -343,7 +244,6 @@ pub fn all_in(terms: Vec<str>, hay: str) -> bool {
 pub fn search(s: State) -> Vec<u64> {
     let hits: Vec<u64> = []
     for i in 0..s.entries.len() {
-        if s.only_mistakes && !is_effective_mistake(s, s.entries[i].q) { continue }
         if !s.terms.is_empty() && !all_in(s.terms, s.entries[i].hay) { continue }
         hits.push(i)
     }

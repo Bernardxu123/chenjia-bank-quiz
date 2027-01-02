@@ -1,7 +1,6 @@
 (function () {
   var THEME_KEY = "bankq-theme";
   var BW_THEME_KEY = "bw:data-theme";
-  var MISTAKES_KEY = "bankq-mistakes";
   var root = document.documentElement;
 
   function currentTheme() {
@@ -46,26 +45,6 @@
     }
   }
 
-  function readMistakePrefs() {
-    try {
-      var raw = localStorage.getItem(MISTAKES_KEY);
-      if (!raw) return { added: [], removed: [] };
-      var parsed = JSON.parse(raw);
-      return {
-        added: Array.isArray(parsed.added) ? parsed.added : [],
-        removed: Array.isArray(parsed.removed) ? parsed.removed : [],
-      };
-    } catch (e) {
-      return { added: [], removed: [] };
-    }
-  }
-
-  function isEffectiveMistake(row, prefs) {
-    if (prefs.added.indexOf(row.id) !== -1) return true;
-    if (prefs.removed.indexOf(row.id) !== -1) return false;
-    return !!row.is_mistake;
-  }
-
   function normalize(text) {
     var out = "";
     var chars = Array.from(String(text == null ? "" : text).normalize("NFKC"));
@@ -85,8 +64,7 @@
     return out;
   }
 
-  function matchesRow(row, terms, onlyMistakes, prefs) {
-    if (onlyMistakes && !isEffectiveMistake(row, prefs)) return false;
+  function matchesRow(row, terms) {
     if (!terms.length) return true;
     var optTexts = Array.isArray(row.options)
       ? row.options.map(function (o) {
@@ -105,21 +83,16 @@
     return Array.isArray(list) && list.indexOf(key) !== -1;
   }
 
-  function markdownFor(rows, prefs) {
+  function markdownFor(rows) {
     var lines = ["# 银行职员考试题库", ""];
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
-      var mistake = isEffectiveMistake(row, prefs);
-      lines.push(mistake ? "## " + row.id + " [错题]" : "## " + row.id, "", row.question, "");
+      lines.push("## " + row.id, "", row.question, "");
       var opts = Array.isArray(row.options) ? row.options : [];
       for (var j = 0; j < opts.length; j++) {
         var opt = opts[j];
-        var isOk = hasKey(row.correct_keys, opt.key);
-        var isWrongPick = !isOk && hasKey(row.user_selected_keys, opt.key);
-        if (isOk) {
+        if (hasKey(row.correct_keys, opt.key)) {
           lines.push("- **" + opt.key + ". " + opt.text + " ✅**");
-        } else if (isWrongPick) {
-          lines.push("- " + opt.key + ". " + opt.text + " ❌（曾误选）");
         } else {
           lines.push("- " + opt.key + ". " + opt.text);
         }
@@ -152,30 +125,13 @@
       if (!response.ok) throw new Error("HTTP " + response.status);
       var rows = await response.json();
       if (!Array.isArray(rows)) throw new Error("invalid questions payload");
-      var prefs = readMistakePrefs();
-      var cards = document.querySelectorAll(".bankq-card[data-qid]");
-      var selected;
-      if (cards.length > 0) {
-        var visibleIds = {};
-        for (var i = 0; i < cards.length; i++) {
-          visibleIds[cards[i].getAttribute("data-qid")] = true;
-        }
-        selected = rows.filter(function (row) {
-          return !!visibleIds[row.id];
-        });
-      } else {
-        var input = document.querySelector('input[name="q"]');
-        var query = input ? input.value : new URLSearchParams(location.search).get("q") || "";
-        var mistakeTab = document.querySelector("[data-filter-mistakes]");
-        var onlyMistakes = mistakeTab
-          ? mistakeTab.getAttribute("aria-selected") === "true"
-          : new URLSearchParams(location.search).get("mistakes") === "1";
-        var terms = termsOf(query);
-        selected = rows.filter(function (row) {
-          return matchesRow(row, terms, onlyMistakes, prefs);
-        });
-      }
-      download("银行职员考试题库.md", markdownFor(selected, prefs), "text/markdown;charset=utf-8");
+      var input = document.querySelector('input[name="q"]');
+      var query = input ? input.value : new URLSearchParams(location.search).get("q") || "";
+      var terms = termsOf(query);
+      var selected = rows.filter(function (row) {
+        return matchesRow(row, terms);
+      });
+      download("银行职员考试题库.md", markdownFor(selected), "text/markdown;charset=utf-8");
     } catch (error) {
       console.error(error);
     } finally {

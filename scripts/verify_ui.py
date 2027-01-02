@@ -28,9 +28,8 @@ EXPECTED_KEYS = [
     "question",
     "options",
     "correct_keys",
-    "user_selected_keys",
-    "is_mistake",
 ]
+FORBIDDEN_UI_WORDS = ["曾误选", "移出错题", "标记错题", "仅看错题", "[错题]"]
 PREFIX = "/chenjia-bank-quiz"
 LIGHT_BG = "rgb(255, 255, 255)"
 LIGHT_INK = "rgb(9, 9, 11)"
@@ -61,29 +60,21 @@ def terms_of(query: str) -> list[str]:
     return out
 
 
-def select_rows(rows: list[dict], query: str, only_mistakes: bool = False) -> list[dict]:
+def select_rows(rows: list[dict], query: str) -> list[dict]:
     terms = terms_of(query)
-    out = []
-    for row in rows:
-        if only_mistakes and not row["is_mistake"]:
-            continue
-        if terms and not all(term in row_hay(row) for term in terms):
-            continue
-        out.append(row)
-    return out
+    if not terms:
+        return list(rows)
+    return [row for row in rows if all(term in row_hay(row) for term in terms)]
 
 
 def markdown_for(rows: list[dict]) -> str:
     lines = ["# 银行职员考试题库", ""]
     for row in rows:
-        lines += [f"## {row['id']} [错题]" if row["is_mistake"] else f"## {row['id']}", "", row["question"], ""]
+        lines += [f"## {row['id']}", "", row["question"], ""]
         ck = set(row["correct_keys"])
-        uk = set(row["user_selected_keys"])
         for opt in row["options"]:
             if opt["key"] in ck:
                 lines.append(f"- **{opt['key']}. {opt['text']} ✅**")
-            elif opt["key"] in uk:
-                lines.append(f"- {opt['key']}. {opt['text']} ❌（曾误选）")
             else:
                 lines.append(f"- {opt['key']}. {opt['text']}")
         lines.append("")
@@ -184,7 +175,6 @@ def computed_theme(page) -> dict:
           const root = document.documentElement;
           const card = document.querySelector('.bankq-card');
           const okOpt = document.querySelector('.bankq-opt--correct');
-          const wrongOpt = document.querySelector('.bankq-opt--wrong-pick');
           const light = document.querySelector('.theme-state--light');
           const dark = document.querySelector('.theme-state--dark');
           return {
@@ -195,7 +185,6 @@ def computed_theme(page) -> dict:
             cardBg: card ? getComputedStyle(card).backgroundColor : '',
             okBg: okOpt ? getComputedStyle(okOpt).backgroundColor : '',
             okColor: okOpt ? getComputedStyle(okOpt).color : '',
-            wrongBg: wrongOpt ? getComputedStyle(wrongOpt).backgroundColor : '',
             stored: localStorage.getItem('bankq-theme'),
             lightVisible: light ? getComputedStyle(light).display !== 'none' : false,
             darkVisible: dark ? getComputedStyle(dark).display !== 'none' : false,
@@ -222,12 +211,8 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     rows = json.loads(DATA.read_text(encoding="utf-8"))
     total = len(rows)
-    mistake_rows = [r for r in rows if r["is_mistake"]]
-    mistake_ids = [r["id"] for r in mistake_rows]
-    expected_wrong_picks = sum(
-        1 for r in rows for o in r["options"] if o["key"] in r["user_selected_keys"] and o["key"] not in r["correct_keys"]
-    )
     expected_opts = sum(len(r["options"]) for r in rows)
+    expected_correct = sum(len(r["correct_keys"]) for r in rows)
     expected_ids = [row["id"] for row in rows]
     ref_md = MD_REF.read_text(encoding="utf-8")
     runner = Runner()
@@ -236,26 +221,24 @@ def main() -> int:
         with sync_playwright() as p:
             browser = launch(p)
 
-            runner.section("根路径：加载、完整选项与极简去噪")
+            runner.section("根路径：6 字段数据、完整选项与零错题干扰")
             ctx, page, logs, bad = open_page(browser)
             page.goto(base + "/", wait_until="networkidle")
             page.wait_for_selector(".bankq-card")
             page.wait_for_timeout(180)
-            runner.check("数据精确为 8 字段 schema 且无隐私字段", all(list(r.keys()) == EXPECTED_KEYS for r in rows), list(rows[0].keys()))
+            runner.check("数据精确为 6 字段 schema 且不含错题字段", all(list(r.keys()) == EXPECTED_KEYS for r in rows), list(rows[0].keys()))
             runner.check("加载全部题目", page.locator(".bankq-card").count() == total, page.locator(".bankq-card").count())
             nums = page.locator(".bankq-num").all_inner_texts()
             runner.check("编号为 001~049 升序", nums == expected_ids, f"{nums[:3]}..{nums[-3:]}")
             runner.check("完整选项全部渲染", page.locator(".bankq-opt").count() == expected_opts, f"{page.locator('.bankq-opt').count()} vs {expected_opts}")
-            runner.check("19 道原错题角标准确", page.locator(".bankq-mistake-badge").count() == len(mistake_rows), page.locator(".bankq-mistake-badge").count())
-            rendered_mistake_ids = page.locator(".bankq-card[data-mistake='true']").evaluate_all("els => els.map(e => e.getAttribute('data-qid'))")
-            runner.check("错题 ID 集合与数据完全一致", rendered_mistake_ids == mistake_ids, rendered_mistake_ids)
-            wrong_pick_count = page.locator(".bankq-opt[data-state='wrong-pick']").count()
-            runner.check("曾误选选项标记准确", wrong_pick_count == expected_wrong_picks, f"{wrong_pick_count} vs {expected_wrong_picks}")
+            runner.check("背题模式正确项绿标数准确", page.locator(".bankq-opt[data-state='correct']").count() == expected_correct)
+            runner.check("背题模式干扰项无任何红色态", page.locator(".bankq-opt[data-state='wrong']").count() == 0 and page.locator(".bankq-opt--wrong").count() == 0)
             page_text = page.locator("body").inner_text()
+            runner.check("页面不含错题相关字样", not any(w in page_text for w in FORBIDDEN_UI_WORDS), [w for w in FORBIDDEN_UI_WORDS if w in page_text])
             runner.check("不渲染题型徽章文字", not any(t in page_text for t in ["单选题", "多选题", "判断题"]))
             runner.check("无图片残留或预览入口", page.locator(".bankq-card img").count() == 0)
-            runner.check("顶栏仅保留必要按钮", page.locator(".bankq-action").count() == 4 and page.locator("[data-filter-mistakes]").count() == 1 and page.locator("[data-mode-quiz]").count() == 1)
-            runner.check("仅看错题计数为 19", f"仅看错题({len(mistake_rows)})" in page.locator("[data-filter-mistakes]").inner_text())
+            runner.check("顶栏仅保留必要按钮", page.locator(".bankq-action").count() == 4 and page.locator("[data-mode-recite]").count() == 1 and page.locator("[data-mode-quiz]").count() == 1)
+            runner.check("未写入 bankq-mistakes 存储", page.evaluate("localStorage.getItem('bankq-mistakes')") is None)
             page.screenshot(path=str(out / "01-light-recite.png"))
 
             runner.section("Tone UI 黑白模式切换与持久化")
@@ -291,84 +274,69 @@ def main() -> int:
             runner.check("系统深色场景无报错", not logs2 and not bad2, f"{logs2[:2]} {bad2[:2]}")
             ctx2.close()
 
-            runner.section("错题筛选、全文搜索与选项高亮")
-            page.locator("[data-filter-mistakes]").click()
-            page.wait_for_function("n => document.querySelectorAll('.bankq-card').length === n", arg=len(mistake_rows))
-            runner.check("仅看错题筛选结果准确", page.locator(".bankq-num").all_inner_texts() == mistake_ids)
-            runner.check("筛选状态同步 URL", "mistakes=1" in page.url, page.url)
-            page.screenshot(path=str(out / "03-mistakes-only.png"))
-
-            combo_q = "国别 市场风险"
-            combo_expected = select_rows(rows, combo_q, only_mistakes=True)
+            runner.section("全文搜索与选项高亮")
+            combo_q = "国别 风险"
+            combo_expected = select_rows(rows, combo_q)
             page.fill('input[name="q"]', combo_q)
             page.wait_for_function("n => document.querySelectorAll('.bankq-card').length === n", arg=len(combo_expected))
-            runner.check("搜索与错题筛选联动叠加", page.locator(".bankq-num").all_inner_texts() == [r["id"] for r in combo_expected])
-            page.locator("[data-filter-all]").click()
-            page.wait_for_timeout(120)
+            runner.check("多关键词 AND 搜索结果准确", page.locator(".bankq-num").all_inner_texts() == [r["id"] for r in combo_expected])
+            runner.check("搜索词同步 URL", "q=" in page.url, page.url)
+
             opt_query = "债券投资"
             opt_expected = select_rows(rows, opt_query)
             page.fill('input[name="q"]', opt_query)
             page.wait_for_function("n => document.querySelectorAll('.bankq-card').length === n", arg=len(opt_expected))
             runner.check("检索覆盖干扰选项并 mark 高亮", len(opt_expected) >= 1 and page.locator(".bankq-opt__text mark").count() >= 1, f"cards={len(opt_expected)} marks={page.locator('.bankq-opt__text mark').count()}")
-            page.screenshot(path=str(out / "04-search-option-hit.png"))
+            page.screenshot(path=str(out / "03-search-option-hit.png"))
             page.locator('[aria-label="清空搜索"]').click()
             page.wait_for_function("n => document.querySelectorAll('.bankq-card').length === n", arg=total)
             runner.check("清空搜索恢复全部题目且无残留高亮", page.locator("mark").count() == 0 and page.locator(".bankq-card").count() == total)
 
-            runner.section("刷题模式、单/多选判分与本地错题持久化")
+            runner.section("刷题模式、单/多选判分与重做")
             page.locator("[data-mode-quiz]").click()
             page.wait_for_timeout(150)
-            runner.check(
-                "刷题模式隐藏正解与曾误选且不泄露错题红框",
-                page.locator(".bankq-opt[data-state='correct']").count() == 0
-                and page.locator(".bankq-opt[data-state='wrong-pick']").count() == 0
-                and page.locator(".bankq-card--mistake").count() == 0
-                and "曾误选" not in page.locator(".bankq-results").inner_text(),
-            )
-            page.screenshot(path=str(out / "05-quiz-idle.png"))
+            runner.check("刷题模式隐藏正解高亮", page.locator(".bankq-opt[data-state='correct']").count() == 0 and page.locator(".bankq-opt[data-state='wrong']").count() == 0)
+            page.screenshot(path=str(out / "04-quiz-idle.png"))
 
-            single_non_mistake = next(r for r in rows if not r["is_mistake"] and len(r["correct_keys"]) == 1)
-            wrong_key_single = next(o["key"] for o in single_non_mistake["options"] if o["key"] not in single_non_mistake["correct_keys"])
-            single_card = page.locator(f".bankq-card[data-qid='{single_non_mistake['id']}']")
-            single_card.locator(f"button[data-opt-key='{wrong_key_single}']").click()
+            single_q = next(r for r in rows if len(r["correct_keys"]) == 1)
+            wrong_key = next(o["key"] for o in single_q["options"] if o["key"] not in single_q["correct_keys"])
+            single_card = page.locator(f".bankq-card[data-qid='{single_q['id']}']")
+            single_card.locator(f"button[data-opt-key='{wrong_key}']").click()
             page.wait_for_timeout(150)
-            runner.check("单选题即点即判并变红亮出正解", single_card.locator(".bankq-opt[data-state='correct']").count() == 1 and single_card.locator(".bankq-opt[data-state='wrong-pick']").count() == 1)
-            runner.check("答错自动加入错题集", single_card.get_attribute("data-mistake") == "true" and f"仅看错题({len(mistake_rows) + 1})" in page.locator("[data-filter-mistakes]").inner_text())
+            runner.check("单选题即点即判并临时红示误选与正解", single_card.locator(".bankq-opt[data-state='correct']").count() == 1 and single_card.locator(".bankq-opt[data-state='wrong']").count() == 1)
+            runner.check("答错不写入本地错题本", page.evaluate("localStorage.getItem('bankq-mistakes')") is None)
+            single_card.locator("button", has_text="重做").click()
+            page.wait_for_timeout(120)
+            runner.check("点击重做可清零该题作答状态", single_card.locator("button[data-opt-key]").count() == len(single_q["options"]))
 
-            multi_non_mistake = next(r for r in rows if not r["is_mistake"] and len(r["correct_keys"]) > 1)
-            multi_card = page.locator(f".bankq-card[data-qid='{multi_non_mistake['id']}']")
+            multi_q = next(r for r in rows if len(r["correct_keys"]) > 1)
+            multi_card = page.locator(f".bankq-card[data-qid='{multi_q['id']}']")
             confirm_btn = multi_card.locator("button[data-confirm]")
             runner.check("多选题未选时确认按钮禁用", confirm_btn.is_disabled())
-            for k in multi_non_mistake["correct_keys"]:
+            for k in multi_q["correct_keys"]:
                 multi_card.locator(f"button[data-opt-key='{k}']").click()
             page.wait_for_timeout(100)
             runner.check("多选题选中后确认按钮可点", not confirm_btn.is_disabled())
             confirm_btn.click()
             page.wait_for_timeout(150)
-            runner.check("多选题确认判分全对变绿", multi_card.locator(".bankq-opt[data-state='correct']").count() == len(multi_non_mistake["correct_keys"]) and multi_card.locator(".bankq-opt[data-state='wrong-pick']").count() == 0)
-            page.screenshot(path=str(out / "06-quiz-graded.png"))
-
-            page.reload(wait_until="networkidle")
-            page.wait_for_selector(".bankq-card")
-            page.wait_for_timeout(200)
-            runner.check("本地新增错题经刷新持久化", f"仅看错题({len(mistake_rows) + 1})" in page.locator("[data-filter-mistakes]").inner_text())
-            page.locator(f".bankq-card[data-qid='{single_non_mistake['id']}'] button[data-mistake-toggle]").click()
-            page.wait_for_timeout(150)
-            runner.check("支持手动移出错题", f"仅看错题({len(mistake_rows)})" in page.locator("[data-filter-mistakes]").inner_text())
-            page.evaluate("localStorage.removeItem('bankq-mistakes')")
-            page.reload(wait_until="networkidle")
-            page.wait_for_selector(".bankq-card")
+            runner.check("多选题确认判分全对变绿", multi_card.locator(".bankq-opt[data-state='correct']").count() == len(multi_q["correct_keys"]) and multi_card.locator(".bankq-opt[data-state='wrong']").count() == 0)
+            page.screenshot(path=str(out / "05-quiz-graded.png"))
+            page.locator("[data-mode-recite]").click()
+            page.wait_for_timeout(120)
 
             runner.section("导出 MD / Typst PDF 与暗色模式打印")
             md_all = out / "全部题目.md"
             name = download(page, "#export-md", md_all)
-            runner.check("导出 MD 文件名与构建产物一致", name == "银行职员考试题库.md" and md_all.read_text(encoding="utf-8") == ref_md)
-            page.locator("[data-filter-mistakes]").click()
-            page.wait_for_function("n => document.querySelectorAll('.bankq-card').length === n", arg=len(mistake_rows))
-            md_m = out / "错题本.md"
-            name = download(page, "#export-md", md_m)
-            runner.check("仅看错题视图导出 MD 仅含错题", name == "银行职员考试题库.md" and md_m.read_text(encoding="utf-8") == markdown_for(mistake_rows))
-            page.locator("[data-filter-all]").click()
+            md_text = md_all.read_text(encoding="utf-8")
+            runner.check("导出 MD 文件名与构建产物一致", name == "银行职员考试题库.md" and md_text == ref_md)
+            runner.check("导出 MD 不含错题相关字样", not any(w in md_text for w in FORBIDDEN_UI_WORDS), [w for w in FORBIDDEN_UI_WORDS if w in md_text])
+
+            page.fill('input[name="q"]', combo_q)
+            page.wait_for_function("n => document.querySelectorAll('.bankq-card').length === n", arg=len(combo_expected))
+            md_filtered = out / "搜索结果.md"
+            name = download(page, "#export-md", md_filtered)
+            runner.check("搜索状态下导出当前结果", name == "银行职员考试题库.md" and md_filtered.read_text(encoding="utf-8") == markdown_for(combo_expected))
+            page.locator('[aria-label="清空搜索"]').click()
             page.wait_for_function("n => document.querySelectorAll('.bankq-card').length === n", arg=total)
 
             pdf_dl = out / "下载.pdf"
@@ -381,10 +349,11 @@ def main() -> int:
                 reader = PdfReader(str(pdf_dl))
                 pdf_text = "\n".join((pg.extract_text() or "") for pg in reader.pages)
                 runner.check(
-                    "PDF 页数合理且含首尾题号/错题/正确标注",
-                    3 <= len(reader.pages) <= 8 and "001" in pdf_text and "049" in pdf_text and "【正确】" in pdf_text and "错题" in pdf_text and "共" in pdf_text,
+                    "PDF 页数合理且含首尾题号与正确标注",
+                    3 <= len(reader.pages) <= 4 and "001" in pdf_text and "049" in pdf_text and "【正确】" in pdf_text and "共" in pdf_text,
                     f"pages={len(reader.pages)}",
                 )
+                runner.check("PDF 不含错题相关字样", not any(w in pdf_text for w in FORBIDDEN_UI_WORDS), [w for w in FORBIDDEN_UI_WORDS if w in pdf_text])
             else:
                 print("  NOTE  pypdf 未安装，跳过 pypdf 解析")
 
@@ -406,7 +375,7 @@ def main() -> int:
                 }"""
             )
             runner.check("深色模式下打印仍强制白底黑字且隐藏顶栏", ps["bg"] == "rgb(255, 255, 255)" and ps["ink"] == "rgb(9, 9, 11)" and ps["header"] == "none" and ps["breakInside"] == "avoid" and ps["okTag"] != "none", ps)
-            page.screenshot(path=str(out / "07-print.png"))
+            page.screenshot(path=str(out / "06-print.png"))
             page.emulate_media(media="screen")
             runner.check("根路径全部交互无 console/pageerror/404", not logs and not bad, f"{logs[:2]} {bad[:2]}")
             ctx.close()
@@ -420,7 +389,7 @@ def main() -> int:
             input_fs = page3.evaluate("parseFloat(getComputedStyle(document.querySelector('input[name=\"q\"]')).fontSize)")
             runner.check("390px 无横向溢出", overflow <= 1, overflow)
             runner.check("移动端输入框字号 >= 16px 防缩放", input_fs >= 16.0, input_fs)
-            page3.screenshot(path=str(out / "08-mobile.png"))
+            page3.screenshot(path=str(out / "07-mobile.png"))
             runner.check("移动端无错误", not logs3 and not bad3, f"{logs3[:2]} {bad3[:2]}")
             ctx3.close()
 

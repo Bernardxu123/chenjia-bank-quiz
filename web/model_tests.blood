@@ -4,7 +4,7 @@ priv fn opt(k: str, t: str) -> OptionItem {
     OptionItem { key: k.clone(), text: t.clone() }
 }
 
-priv fn make_q(id: str, stem: str, options: Vec<OptionItem>, ck: Vec<str>, uk: Vec<str>, kw: Vec<str>, mistake: bool) -> Question {
+priv fn make_q(id: str, stem: str, options: Vec<OptionItem>, ck: Vec<str>, kw: Vec<str>) -> Question {
     Question {
         id: id.clone(),
         question_hash: "000000000000",
@@ -12,18 +12,16 @@ priv fn make_q(id: str, stem: str, options: Vec<OptionItem>, ck: Vec<str>, uk: V
         question: stem.clone(),
         options: options.clone(),
         correct_keys: ck.clone(),
-        user_selected_keys: uk.clone(),
-        is_mistake: mistake,
     }
 }
 
 priv fn seeded() -> State {
     let s = State.initial(Props {})
     State.set_questions(mut s, [
-        make_q("001", "国别风险的主要类型包括转移风险、主权风险和市场风险等。（ ）", [opt("A", "正确"), opt("B", "错误")], ["B"], ["A"], ["国别风险", "转移风险"], true),
-        make_q("002", "关键风险指标（KRI）用于监测操作风险敞口。", [opt("A", "变化性"), opt("B", "前瞻性")], ["B"], ["B"], ["操作风险", "KRI"], false),
-        make_q("003", "授信权限管理原则包括( )。", [opt("A", "分级审批"), opt("B", "统一授权"), opt("C", "各自为政")], ["A", "B"], ["A", "B", "C"], ["授信权限", "审批"], true),
-        make_q("004", "二代个人信用报告会展示最近（ ）年的还款状态。", [opt("A", "3"), opt("B", "5")], ["B"], ["B"], ["征信报告", "还款"], false),
+        make_q("001", "国别风险的主要类型包括转移风险、主权风险和市场风险等。（ ）", [opt("A", "正确"), opt("B", "错误")], ["B"], ["国别风险", "转移风险"]),
+        make_q("002", "关键风险指标（KRI）用于监测操作风险敞口。", [opt("A", "变化性"), opt("B", "前瞻性")], ["B"], ["操作风险", "KRI"]),
+        make_q("003", "授信权限管理原则包括( )。", [opt("A", "分级审批"), opt("B", "统一授权"), opt("C", "各自为政")], ["A", "B"], ["授信权限", "审批"]),
+        make_q("004", "二代个人信用报告会展示最近（ ）年的还款状态。", [opt("A", "3"), opt("B", "5")], ["B"], ["征信报告", "还款"]),
     ])
     s
 }
@@ -62,45 +60,21 @@ test "search requires every term across stem, all options and keywords" {
     assert s.results.is_empty()
 }
 
-test "mistake filter composes with search and manual toggles" {
-    let s = seeded()
-    assert mistake_count(s) == 2u64
-    State.set_only_mistakes(mut s, true)
-    assert s.results == [0u64, 2u64]
-    State.set_query(mut s, "授信")
-    assert s.results == [2u64]
-    State.set_query(mut s, "")
-    State.toggle_mistake(mut s, "001")
-    assert mistake_count(s) == 1u64
-    assert s.results == [2u64]
-    State.toggle_mistake(mut s, "002")
-    assert mistake_count(s) == 2u64
-    assert s.results == [1u64, 2u64]
-    let encoded = State.encode_mistakes(s)
-    let s2 = seeded()
-    State.apply_mistakes_json(mut s2, encoded)
-    assert mistake_count(s2) == 2u64
-    assert is_effective_mistake(s2, s2.entries[1].q)
-    assert !is_effective_mistake(s2, s2.entries[0].q)
-}
-
-test "quiz mode grades single immediately and multi on confirm" {
+test "quiz mode grades single immediately and multi on confirm with reset" {
     let s = seeded()
     State.set_mode(mut s, .Quiz)
-    let became_mistake = State.pick_option(mut s, 1u64, "A")
-    assert became_mistake
+    State.pick_option(mut s, 1u64, "A")
     assert s.entries[1].quiz.submitted
     assert !s.entries[1].quiz.is_correct
-    assert is_effective_mistake(s, s.entries[1].q)
     State.reset_quiz(mut s, 1u64)
     assert !s.entries[1].quiz.submitted
-    assert !State.pick_option(mut s, 1u64, "B")
+    State.pick_option(mut s, 1u64, "B")
     assert s.entries[1].quiz.is_correct
 
-    assert !State.pick_option(mut s, 2u64, "A")
+    State.pick_option(mut s, 2u64, "A")
     assert !s.entries[2].quiz.submitted
-    assert !State.pick_option(mut s, 2u64, "B")
-    assert !State.submit_multi(mut s, 2u64)
+    State.pick_option(mut s, 2u64, "B")
+    State.submit_multi(mut s, 2u64)
     assert s.entries[2].quiz.submitted
     assert s.entries[2].quiz.is_correct
 }
@@ -115,11 +89,9 @@ test "highlight pieces wrap every raw term occurrence case-insensitively" {
 }
 
 test "question records round-trip through json" {
-    let text = "[{\"id\":\"001\",\"question_hash\":\"abc123abc123\",\"keywords\":[\"a\",\"b\"],\"question\":\"题（ ）\",\"options\":[{\"key\":\"A\",\"text\":\"正确\"},{\"key\":\"B\",\"text\":\"错误\"}],\"correct_keys\":[\"B\"],\"user_selected_keys\":[\"A\"],\"is_mistake\":true}]"
+    let text = "[{\"id\":\"001\",\"question_hash\":\"abc123abc123\",\"keywords\":[\"a\",\"b\"],\"question\":\"题（ ）\",\"options\":[{\"key\":\"A\",\"text\":\"正确\"},{\"key\":\"B\",\"text\":\"错误\"}],\"correct_keys\":[\"B\"]}]"
     let qs = std.json.decode<Vec<Question>>(text)?
     assert qs.len() == 1
     assert qs[0].options.len() == 2
     assert qs[0].correct_keys == ["B"]
-    assert qs[0].user_selected_keys == ["A"]
-    assert qs[0].is_mistake
 }

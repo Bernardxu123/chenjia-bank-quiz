@@ -20,11 +20,7 @@
     ],
     "correct_keys": [
       "A"
-    ],
-    "user_selected_keys": [
-      "A"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "002",
@@ -57,12 +53,7 @@
       "A",
       "C",
       "D"
-    ],
-    "user_selected_keys": [
-      "A",
-      "B"
-    ],
-    "is_mistake": true
+    ]
   },
   {
     "id": "003",
@@ -93,11 +84,7 @@
     ],
     "correct_keys": [
       "A"
-    ],
-    "user_selected_keys": [
-      "B"
-    ],
-    "is_mistake": true
+    ]
   },
   {
     "id": "004",
@@ -131,13 +118,7 @@
       "B",
       "C",
       "D"
-    ],
-    "user_selected_keys": [
-      "B",
-      "C",
-      "D"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "005",
@@ -169,11 +150,7 @@
     ],
     "correct_keys": [
       "B"
-    ],
-    "user_selected_keys": [
-      "B"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "006",
@@ -204,11 +181,7 @@
     ],
     "correct_keys": [
       "A"
-    ],
-    "user_selected_keys": [
-      "D"
-    ],
-    "is_mistake": true
+    ]
   },
   {
     "id": "007",
@@ -240,11 +213,7 @@
     ],
     "correct_keys": [
       "B"
-    ],
-    "user_selected_keys": [
-      "A"
-    ],
-    "is_mistake": true
+    ]
   },
   {
     "id": "008",
@@ -267,11 +236,7 @@
     ],
     "correct_keys": [
       "A"
-    ],
-    "user_selected_keys": [
-      "A"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "009",
@@ -303,11 +268,7 @@
     ],
     "correct_keys": [
       "A"
-    ],
-    "user_selected_keys": [
-      "B"
-    ],
-    "is_mistake": true
+    ]
   },
   {
     "id": "010",
@@ -343,14 +304,7 @@
       "B",
       "C",
       "D"
-    ],
-    "user_selected_keys": [
-      "A",
-      "B",
-      "C",
-      "D"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "011",
@@ -389,14 +343,7 @@
       "A",
       "C",
       "E"
-    ],
-    "user_selected_keys": [
-      "A",
-      "C",
-      "D",
-      "E"
-    ],
-    "is_mistake": true
+    ]
   },
   {
     "id": "012",
@@ -428,11 +375,7 @@
     ],
     "correct_keys": [
       "B"
-    ],
-    "user_selected_keys": [
-      "B"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "013",
@@ -463,11 +406,7 @@
     ],
     "correct_keys": [
       "B"
-    ],
-    "user_selected_keys": [
-      "A"
-    ],
-    "is_mistake": true
+    ]
   },
   {
     "id": "014",
@@ -502,14 +441,7 @@
       "A",
       "C",
       "D"
-    ],
-    "user_selected_keys": [
-      "A",
-      "B",
-      "C",
-      "D"
-    ],
-    "is_mistake": true
+    ]
   },
   {
     "id": "015",
@@ -540,11 +472,7 @@
     ],
     "correct_keys": [
       "C"
-    ],
-    "user_selected_keys": [
-      "C"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "016",
@@ -567,11 +495,7 @@
     ],
     "correct_keys": [
       "B"
-    ],
-    "user_selected_keys": [
-      "B"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "017",
@@ -604,11 +528,7 @@
     ],
     "correct_keys": [
       "A"
-    ],
-    "user_selected_keys": [
-      "A"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "018",
@@ -640,11 +560,7 @@
     ],
     "correct_keys": [
       "C"
-    ],
-    "user_selected_keys": [
-      "B"
-    ],
-    "is_mistake": true
+    ]
   },
   {
     "id": "019",
@@ -675,11 +591,7 @@
     ],
     "correct_keys": [
       "C"
-    ],
-    "user_selected_keys": [
-      "D"
-    ],
-    "is_mistake": true
+    ]
   },
   {
     "id": "020",
@@ -710,11 +622,7 @@
     ],
     "correct_keys": [
       "C"
-    ],
-    "user_selected_keys": [
-      "D"
-    ],
-    "is_mistake": true
+    ]
   },
   {
     "id": "021",
@@ -745,11 +653,7 @@
     ],
     "correct_keys": [
       "B"
-    ],
-    "user_selected_keys": [
-      "D"
-    ],
-    "is_mistake": true
+    ]
   },
   {
     "id": "022",
@@ -781,11 +685,7 @@
     ],
     "correct_keys": [
       "C"
-    ],
-    "user_selected_keys": [
-      "C"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "023",
@@ -817,11 +717,7 @@
     ],
     "correct_keys": [
       "B"
-    ],
-    "user_selected_keys": [
-      "B"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "024",
@@ -853,11 +749,7 @@
     ],
     "correct_keys": [
       "B"
-    ],
-    "user_selected_keys": [
-      "B"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "025",
@@ -889,11 +781,7 @@
     ],
     "correct_keys": [
       "C"
-    ],
-    "user_selected_keys": [
-      "C"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "026",
@@ -925,11 +813,7 @@
     ],
     "correct_keys": [
       "D"
-    ],
-    "user_selected_keys": [
-      "D"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "027",
@@ -953,11 +837,7 @@
     ],
     "correct_keys": [
       "B"
-    ],
-    "user_selected_keys": [
-      "A"
-    ],
-    "is_mistake": true
+    ]
   },
   {
     "id": "028",
@@ -990,11 +870,7 @@
     ],
     "correct_keys": [
       "D"
-    ],
-    "user_selected_keys": [
-      "D"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "029",
@@ -1025,11 +901,7 @@
     ],
     "correct_keys": [
       "D"
-    ],
-    "user_selected_keys": [
-      "D"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "030",
@@ -1067,15 +939,7 @@
       "B",
       "D",
       "E"
-    ],
-    "user_selected_keys": [
-      "A",
-      "B",
-      "C",
-      "D",
-      "E"
-    ],
-    "is_mistake": true
+    ]
   },
   {
     "id": "031",
@@ -1100,11 +964,7 @@
     ],
     "correct_keys": [
       "A"
-    ],
-    "user_selected_keys": [
-      "A"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "032",
@@ -1127,11 +987,7 @@
     ],
     "correct_keys": [
       "B"
-    ],
-    "user_selected_keys": [
-      "B"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "033",
@@ -1162,11 +1018,7 @@
     ],
     "correct_keys": [
       "C"
-    ],
-    "user_selected_keys": [
-      "C"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "034",
@@ -1198,11 +1050,7 @@
     ],
     "correct_keys": [
       "B"
-    ],
-    "user_selected_keys": [
-      "A"
-    ],
-    "is_mistake": true
+    ]
   },
   {
     "id": "035",
@@ -1233,11 +1081,7 @@
     ],
     "correct_keys": [
       "D"
-    ],
-    "user_selected_keys": [
-      "A"
-    ],
-    "is_mistake": true
+    ]
   },
   {
     "id": "036",
@@ -1271,13 +1115,7 @@
       "A",
       "B",
       "C"
-    ],
-    "user_selected_keys": [
-      "A",
-      "B",
-      "C"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "037",
@@ -1309,11 +1147,7 @@
     ],
     "correct_keys": [
       "B"
-    ],
-    "user_selected_keys": [
-      "B"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "038",
@@ -1345,11 +1179,7 @@
     ],
     "correct_keys": [
       "A"
-    ],
-    "user_selected_keys": [
-      "A"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "039",
@@ -1381,12 +1211,7 @@
     "correct_keys": [
       "A",
       "C"
-    ],
-    "user_selected_keys": [
-      "A",
-      "C"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "040",
@@ -1417,11 +1242,7 @@
     ],
     "correct_keys": [
       "D"
-    ],
-    "user_selected_keys": [
-      "D"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "041",
@@ -1454,14 +1275,7 @@
     "correct_keys": [
       "A",
       "C"
-    ],
-    "user_selected_keys": [
-      "A",
-      "B",
-      "C",
-      "D"
-    ],
-    "is_mistake": true
+    ]
   },
   {
     "id": "042",
@@ -1484,11 +1298,7 @@
     ],
     "correct_keys": [
       "B"
-    ],
-    "user_selected_keys": [
-      "B"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "043",
@@ -1511,11 +1321,7 @@
     ],
     "correct_keys": [
       "A"
-    ],
-    "user_selected_keys": [
-      "A"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "044",
@@ -1546,11 +1352,7 @@
     ],
     "correct_keys": [
       "D"
-    ],
-    "user_selected_keys": [
-      "D"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "045",
@@ -1581,11 +1383,7 @@
     ],
     "correct_keys": [
       "A"
-    ],
-    "user_selected_keys": [
-      "A"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "046",
@@ -1625,15 +1423,7 @@
       "C",
       "D",
       "E"
-    ],
-    "user_selected_keys": [
-      "A",
-      "B",
-      "C",
-      "D",
-      "E"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "047",
@@ -1657,11 +1447,7 @@
     ],
     "correct_keys": [
       "A"
-    ],
-    "user_selected_keys": [
-      "A"
-    ],
-    "is_mistake": false
+    ]
   },
   {
     "id": "048",
@@ -1693,11 +1479,7 @@
     ],
     "correct_keys": [
       "D"
-    ],
-    "user_selected_keys": [
-      "C"
-    ],
-    "is_mistake": true
+    ]
   },
   {
     "id": "049",
@@ -1729,10 +1511,6 @@
     ],
     "correct_keys": [
       "A"
-    ],
-    "user_selected_keys": [
-      "D"
-    ],
-    "is_mistake": true
+    ]
   }
 ]

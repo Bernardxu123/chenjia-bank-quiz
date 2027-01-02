@@ -35,7 +35,7 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
 
     let head = web.Head {
         title: "银行职员考试题库",
-        description: "银行职员考试题库：完整选项背题、刷题与错题检索。",
+        description: "银行职员考试题库：完整选项背题、刷题与关键词检索。",
         lang: "zh-CN",
         color_scheme: "light dark",
         theme_color: "#ffffff",
@@ -47,7 +47,7 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
     }
     site.add_page("/", head) { v =>
         v.main(class: "bankq-page-root") { v =>
-            v.mount(app(), src: wasm_url.clone(), build_id: "2")
+            v.mount(app(), src: wasm_url.clone(), build_id: "3")
         }
     }
 

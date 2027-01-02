@@ -1,18 +1,13 @@
 namespace bankq_web
 
-priv const MISTAKES_KEY: str = "bankq-mistakes"
-
 pub enum Msg {
     Loaded(Result<web.Response, web.NetError>)
-    MistakesLoaded(Option<str>)
     Query(str)
     ClearQuery
-    SetFilter(bool)
     SetMode(Mode)
     Pick(u64, str)
     Confirm(u64)
     ResetQuiz(u64)
-    ToggleMistake(str)
     FocusSearch
     Retry
 }
@@ -36,16 +31,12 @@ pub fn on_mount(mut s: State, env: web.Env, mut c: web.Cmds<Msg>) {
     let f = parse_query(env.query)
     let q = f.get("q") ?? ""
     if !q.is_empty() { State.set_query(mut s, move q) }
-    let mf = f.get("mistakes") ?? ""
-    if mf == "1" { s.only_mistakes = true }
     State.rerun(mut s)
-    c.storage_get(MISTAKES_KEY)
     fetch_bank(mut s, mut c)
 }
 
 pub fn listen(_s: State, mut sub: web.Subs<Msg>) {
     sub.responses { _id, move r => .Loaded(move r) }
-    sub.storage(MISTAKES_KEY) { move v => .MistakesLoaded(move v) }
     sub.shortcut("k", .FocusSearch, ctrl: true, ignore_inputs: false)
     sub.shortcut("k", .FocusSearch, meta: true, ignore_inputs: false)
     sub.shortcut("Escape", .ClearQuery, ignore_inputs: false)
@@ -54,7 +45,6 @@ pub fn listen(_s: State, mut sub: web.Subs<Msg>) {
 pub fn href(s: State) -> str {
     let f = web.Form.new()
     if !s.query.is_empty() { f.add("q", s.query) }
-    if s.only_mistakes { f.add("mistakes", "1") }
     let enc = f.to_urlencoded()
     if enc.is_empty() { return s.path.clone() }
     "${s.path}?${enc}"
@@ -62,10 +52,6 @@ pub fn href(s: State) -> str {
 
 priv fn sync_url(s: State, mut c: web.Cmds<Msg>) {
     c.navigate(href(s), replace: true)
-}
-
-priv fn save_mistakes(s: State, mut c: web.Cmds<Msg>) {
-    c.storage_set(MISTAKES_KEY, State.encode_mistakes(s))
 }
 
 pub fn on(mut s: State, move msg: Msg, mut c: web.Cmds<Msg>) {
@@ -81,10 +67,6 @@ pub fn on(mut s: State, move msg: Msg, mut c: web.Cmds<Msg>) {
             }
         },
         .Loaded(.Err(_)) => { s.load = .Failed },
-        .MistakesLoaded(.Some(raw)) => {
-            State.apply_mistakes_json(mut s, raw)
-        },
-        .MistakesLoaded(.None) => (),
         .Query(text) => {
             State.set_query(mut s, move text)
             sync_url(s, mut c)
@@ -97,29 +79,17 @@ pub fn on(mut s: State, move msg: Msg, mut c: web.Cmds<Msg>) {
             State.set_query(mut s, "")
             sync_url(s, mut c)
         },
-        .SetFilter(only_m) => {
-            State.set_only_mistakes(mut s, only_m)
-            sync_url(s, mut c)
-        },
         .SetMode(m) => {
             State.set_mode(mut s, m)
         },
         .Pick(idx, key) => {
-            if State.pick_option(mut s, idx, key) {
-                save_mistakes(s, mut c)
-            }
+            State.pick_option(mut s, idx, key)
         },
         .Confirm(idx) => {
-            if State.submit_multi(mut s, idx) {
-                save_mistakes(s, mut c)
-            }
+            State.submit_multi(mut s, idx)
         },
         .ResetQuiz(idx) => {
             State.reset_quiz(mut s, idx)
-        },
-        .ToggleMistake(id) => {
-            State.toggle_mistake(mut s, id)
-            save_mistakes(s, mut c)
         },
         .FocusSearch => c.focus(web.Id.root().child("q")),
         .Retry => fetch_bank(mut s, mut c),
@@ -175,27 +145,6 @@ priv fn draw_search(s: State, mut v: web.View<Msg>) {
     }
 }
 
-priv fn draw_seg_filter(s: State, mut v: web.View<Msg>) {
-    let mcount = mistake_count(s)
-    let mistake_label = "仅看错题(${mcount})"
-    v.div(class: "tone-tabs-list bankq-seg", role: "tablist", label: "题目范围") { v =>
-        v.button_with("filter-all", .SetFilter(false), class: "tone-tabs-trigger") { v =>
-            v.attr("type", "button")
-            v.attr("role", "tab")
-            v.attr("aria-selected", bool_attr(!s.only_mistakes))
-            v.attr("data-filter-all", "true")
-            v.text("全部")
-        }
-        v.button_with("filter-mistakes", .SetFilter(true), class: "tone-tabs-trigger tone-tabular") { v =>
-            v.attr("type", "button")
-            v.attr("role", "tab")
-            v.attr("aria-selected", bool_attr(s.only_mistakes))
-            v.attr("data-filter-mistakes", "true")
-            v.text(mistake_label)
-        }
-    }
-}
-
 priv fn draw_seg_mode(s: State, mut v: web.View<Msg>) {
     let is_recite = s.mode is .Recite
     v.div(class: "tone-tabs-list bankq-seg", role: "tablist", label: "学习模式") { v =>
@@ -221,10 +170,7 @@ priv fn draw_topbar(s: State, mut v: web.View<Msg>) {
         v.div(class: "bankq-header__inner") { v =>
             v.h1(class: "tone-brand bankq-brand") { v => v.text("银行职员考试题库") }
             draw_search(s, mut v)
-            v.div(class: "bankq-controls") { v =>
-                draw_seg_filter(s, mut v)
-                draw_seg_mode(s, mut v)
-            }
+            draw_seg_mode(s, mut v)
             v.div(class: "bankq-actions", role: "group", label: "题库操作") { v =>
                 v.el("button", key: "export-md", class: "tone-btn bankq-action", label: "导出 MD") { v =>
                     v.attr("type", "button")
@@ -283,18 +229,10 @@ priv fn draw_marked(text: str, terms: Vec<str>, mut v: web.View<Msg>) {
 
 priv fn draw_recite_option(opt: OptionItem, q: Question, raw_terms: Vec<str>, mut v: web.View<Msg>) {
     let is_correct = has_str(q.correct_keys, opt.key)
-    let is_wrong_pick = !is_correct && has_str(q.user_selected_keys, opt.key)
-    let cls = if is_correct {
-        "bankq-opt bankq-opt--correct"
-    } else if is_wrong_pick {
-        "bankq-opt bankq-opt--wrong-pick"
-    } else {
-        "bankq-opt bankq-opt--muted"
-    }
+    let cls = if is_correct { "bankq-opt bankq-opt--correct" } else { "bankq-opt bankq-opt--muted" }
     let li_key = "o-${opt.key}"
     v.li(key: li_key, class: cls) { v =>
         if is_correct { v.attr("data-state", "correct") }
-        else if is_wrong_pick { v.attr("data-state", "wrong-pick") }
         else { v.attr("data-state", "distractor") }
         v.span(class: "bankq-opt__key tone-mono") { v => v.text(opt.key) }
         v.span(class: "bankq-opt__text") { v =>
@@ -304,10 +242,6 @@ priv fn draw_recite_option(opt: OptionItem, q: Question, raw_terms: Vec<str>, mu
             v.span(class: "bankq-opt__tail bankq-opt__tail--ok") { v =>
                 icon_svg(mut v, "M5 13l4 4L19 7", "bankq-opt__icon")
                 v.span(class: "bankq-print-tag") { v => v.text("【正确】") }
-            }
-        } else if is_wrong_pick {
-            v.span(class: "bankq-opt__tail bankq-opt__tail--wrong") { v =>
-                v.text("曾误选")
             }
         }
     }
@@ -332,19 +266,18 @@ priv fn draw_quiz_option_unsubmitted(i: u64, opt: OptionItem, picked: bool, raw_
 
 priv fn draw_quiz_option_submitted(opt: OptionItem, q: Question, selected: Vec<str>, raw_terms: Vec<str>, mut v: web.View<Msg>) {
     let is_correct = has_str(q.correct_keys, opt.key)
-    let is_picked = has_str(selected, opt.key)
-    let is_wrong_pick = !is_correct && is_picked
+    let is_wrong_pick = !is_correct && has_str(selected, opt.key)
     let cls = if is_correct {
         "bankq-opt bankq-opt--correct"
     } else if is_wrong_pick {
-        "bankq-opt bankq-opt--wrong-pick"
+        "bankq-opt bankq-opt--wrong"
     } else {
         "bankq-opt bankq-opt--muted"
     }
     let li_key = "o-${opt.key}"
     v.li(key: li_key, class: cls) { v =>
         if is_correct { v.attr("data-state", "correct") }
-        else if is_wrong_pick { v.attr("data-state", "wrong-pick") }
+        else if is_wrong_pick { v.attr("data-state", "wrong") }
         else { v.attr("data-state", "distractor") }
         v.span(class: "bankq-opt__key tone-mono") { v => v.text(opt.key) }
         v.span(class: "bankq-opt__text") { v =>
@@ -358,7 +291,6 @@ priv fn draw_quiz_option_submitted(opt: OptionItem, q: Question, selected: Vec<s
         } else if is_wrong_pick {
             v.span(class: "bankq-opt__tail bankq-opt__tail--wrong") { v =>
                 icon_svg(mut v, "M18 6L6 18M6 6l12 12", "bankq-opt__icon")
-                v.span { v => v.text("误选") }
             }
         }
     }
@@ -367,48 +299,24 @@ priv fn draw_quiz_option_submitted(opt: OptionItem, q: Question, selected: Vec<s
 priv fn draw_card(s: State, i: u64, mut v: web.View<Msg>) {
     let e = s.entries[i]
     let q = e.q
-    let mistake = is_effective_mistake(s, q)
     let card_key = q.id.clone()
     let qid_attr = q.id.clone()
-    let mistake_attr = bool_attr(mistake)
     let is_quiz = s.mode is .Quiz
     let submitted = e.quiz.submitted
     let multi = is_multi(q)
-    let show_mistake_flag = mistake && (!is_quiz || submitted)
-    let card_cls = if show_mistake_flag { "tone-card bankq-card bankq-card--mistake" } else { "tone-card bankq-card" }
-    let mistake_btn_label = if mistake { "移出错题" } else { "标记错题" }
     let can_confirm = is_quiz && multi && !submitted
     let has_picked = !e.quiz.selected.is_empty()
     let show_retry = is_quiz && submitted
-    v.li(key: card_key, class: card_cls) { v =>
+    v.li(key: card_key, class: "tone-card bankq-card") { v =>
         v.attr("data-qid", qid_attr)
-        v.attr("data-mistake", mistake_attr)
         v.div(class: "bankq-card__head") { v =>
-            v.div(class: "bankq-card__id-row") { v =>
-                v.span(class: "bankq-num tone-mono tone-tabular") { v => v.text(q.id) }
-                if show_mistake_flag {
-                    v.el("span", class: "tone-badge bankq-mistake-badge") { v =>
-                        v.attr("data-tone", "destructive")
-                        icon_svg(mut v, "M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z")
-                        v.span { v => v.text("错题") }
-                    }
-                }
-            }
-            v.div(class: "bankq-card__tools tone-no-print") { v =>
-                if show_retry {
-                    v.button_with("retry-q", .ResetQuiz(i), class: "tone-btn bankq-card__tool") { v =>
-                        v.attr("type", "button")
-                        v.attr("data-variant", "ghost")
-                        v.attr("data-size", "xs")
-                        v.text("重做")
-                    }
-                }
-                v.button_with("toggle-m", .ToggleMistake(q.id.clone()), class: "tone-btn bankq-card__tool bankq-card__tool--mistake") { v =>
+            v.span(class: "bankq-num tone-mono tone-tabular") { v => v.text(q.id) }
+            if show_retry {
+                v.button_with("retry-q", .ResetQuiz(i), class: "tone-btn bankq-card__tool tone-no-print") { v =>
                     v.attr("type", "button")
                     v.attr("data-variant", "ghost")
                     v.attr("data-size", "xs")
-                    v.attr("data-mistake-toggle", "")
-                    v.text(mistake_btn_label)
+                    v.text("重做")
                 }
             }
         }
@@ -453,20 +361,8 @@ priv fn draw_card(s: State, i: u64, mut v: web.View<Msg>) {
 }
 
 priv fn draw_empty(s: State, mut v: web.View<Msg>) {
-    let title = if s.entries.is_empty() {
-        "题库为空"
-    } else if s.only_mistakes && !State.has_query(s) {
-        "当前没有错题"
-    } else {
-        "没有匹配的题目"
-    }
-    let body = if s.entries.is_empty() {
-        ""
-    } else if State.has_query(s) {
-        "换个关键词或切换筛选范围再试试。"
-    } else {
-        "切换到全部可查看所有题目。"
-    }
+    let title = if s.entries.is_empty() { "题库为空" } else { "没有匹配的题目" }
+    let body = if State.has_query(s) { "换个关键词再试试。" } else { "" }
     v.div(key: "empty", class: "tone-empty-well bankq-empty") { v =>
         v.cls_text("strong", "tone-card-title", title)
         if !body.is_empty() {
@@ -478,13 +374,6 @@ priv fn draw_empty(s: State, mut v: web.View<Msg>) {
                 v.attr("data-variant", "secondary")
                 v.attr("data-size", "sm")
                 v.text("清空搜索")
-            }
-        } else if s.only_mistakes {
-            v.button_with("all-empty", .SetFilter(false), class: "tone-btn") { v =>
-                v.attr("type", "button")
-                v.attr("data-variant", "secondary")
-                v.attr("data-size", "sm")
-                v.text("查看全部")
             }
         }
     }

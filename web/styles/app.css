@@ -16,13 +16,13 @@
 
   .bankq-header__inner {
     width: 100%;
-    max-width: 1240px;
+    max-width: 1160px;
     margin-inline: auto;
     padding: 10px var(--tone-page-px);
     display: grid;
-    grid-template-columns: auto minmax(180px, 1fr) auto auto;
+    grid-template-columns: auto minmax(200px, 1fr) auto auto;
     align-items: center;
-    gap: 10px 12px;
+    gap: 10px 14px;
   }
 
   .bankq-brand {
@@ -87,12 +87,6 @@
     height: 14px;
   }
 
-  .bankq-controls {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
   .bankq-seg {
     flex-wrap: nowrap;
     gap: 2px;
@@ -101,7 +95,7 @@
 
   .bankq-seg .tone-tabs-trigger {
     min-height: var(--tone-control-h-sm);
-    padding: 0 10px;
+    padding: 0 11px;
     font-size: var(--tone-text-sm);
   }
 
@@ -164,11 +158,6 @@
   .bankq-card {
     padding: 16px 20px;
     gap: 10px;
-    transition: border-color var(--tone-dur-micro) var(--tone-ease-out);
-  }
-
-  .bankq-card--mistake {
-    border-color: var(--tone-danger-border);
   }
 
   .bankq-card__head {
@@ -176,14 +165,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    min-height: 24px;
-  }
-
-  .bankq-card__id-row {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
+    min-height: 20px;
   }
 
   .bankq-num {
@@ -194,33 +176,11 @@
     user-select: none;
   }
 
-  .bankq-mistake-badge {
-    font-size: var(--tone-text-xs);
-    font-weight: var(--tone-weight-semibold);
-  }
-
-  .bankq-card__tools {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-
   .bankq-card__tool {
     min-height: 24px;
     padding: 0 8px;
     font-size: var(--tone-text-xs);
     color: var(--tone-ink-faint);
-  }
-
-  .bankq-card__tool--mistake {
-    opacity: 0.55;
-    transition: opacity var(--tone-dur-micro) var(--tone-ease-out), background-color var(--tone-dur-micro) var(--tone-ease-out), color var(--tone-dur-micro) var(--tone-ease-out);
-  }
-
-  .bankq-card:hover .bankq-card__tool--mistake,
-  .bankq-card:focus-within .bankq-card__tool--mistake,
-  .bankq-card--mistake .bankq-card__tool--mistake {
-    opacity: 1;
   }
 
   .bankq-q {
@@ -325,17 +285,14 @@
     color: var(--tone-success-ink);
   }
 
-  .bankq-opt--wrong-pick {
+  .bankq-opt--wrong {
     background-color: var(--tone-danger-soft);
     border-color: var(--tone-danger-border);
     color: var(--tone-ink-secondary);
     font-weight: var(--tone-weight-regular);
   }
 
-  .bankq-opt--wrong-pick .bankq-opt__key {
-    color: var(--tone-danger-ink);
-  }
-
+  .bankq-opt--wrong .bankq-opt__key,
   .bankq-opt__tail--wrong {
     color: var(--tone-danger-ink);
   }
@@ -396,22 +353,22 @@
 }
 
 @layer tone.utilities {
-  @media (max-width: 1120px) {
+  @media (max-width: 1020px) {
     .bankq-header__inner {
       grid-template-columns: auto 1fr;
       grid-template-areas:
         "brand actions"
-        "search controls";
+        "search mode";
       row-gap: 8px;
     }
 
     .bankq-brand { grid-area: brand; }
     .bankq-actions { grid-area: actions; justify-content: flex-end; }
     .bankq-search { grid-area: search; }
-    .bankq-controls { grid-area: controls; justify-content: flex-end; }
+    .bankq-seg { grid-area: mode; justify-self: end; }
   }
 
-  @media (max-width: 720px) {
+  @media (max-width: 680px) {
     .bankq-header {
       position: static;
     }
@@ -421,12 +378,15 @@
       grid-template-areas:
         "brand"
         "search"
-        "controls"
+        "mode"
         "actions";
       gap: 8px;
     }
 
-    .bankq-controls,
+    .bankq-seg {
+      justify-self: start;
+    }
+
     .bankq-actions {
       flex-wrap: wrap;
       justify-content: flex-start;
@@ -459,10 +419,6 @@
   }
 
   @media (hover: none), (pointer: coarse) {
-    .bankq-card__tool--mistake {
-      opacity: 0.85;
-    }
-
     .bankq-search__clear {
       min-width: 36px;
       min-height: 36px;
@@ -475,8 +431,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .bankq-card,
-    .bankq-card__tool--mistake,
     .bankq-opt {
       transition-duration: 0ms;
     }
@@ -497,7 +451,7 @@
     }
 
     .bankq-header,
-    .bankq-card__tools,
+    .bankq-card__tool,
     .bankq-card__foot,
     .bankq-empty {
       display: none !important;
@@ -539,18 +493,6 @@
       color: #18181b !important;
     }
 
-    .bankq-mistake-badge {
-      padding: 0.5pt 3pt;
-      border: 0.5pt solid #27272a;
-      border-radius: 2pt;
-      color: #09090b !important;
-      font-size: 7.2pt;
-    }
-
-    .bankq-mistake-badge svg {
-      display: none !important;
-    }
-
     .bankq-q {
       font-size: 9pt;
       font-weight: 600;
@@ -581,13 +523,7 @@
       print-color-adjust: exact;
     }
 
-    .bankq-opt--wrong-pick {
-      background: #fafafa !important;
-      border: 0.35pt solid #d4d4d8 !important;
-      border-left: 1.2pt solid #52525b !important;
-      color: #27272a !important;
-    }
-
+    .bankq-opt--wrong,
     .bankq-opt--muted,
     .bankq-opt--choice {
       background: #ffffff !important;
@@ -604,10 +540,6 @@
       font-weight: 600;
       font-size: 7.8pt;
       color: #09090b !important;
-    }
-
-    .bankq-opt__tail--wrong {
-      color: #3f3f46 !important;
     }
 
     mark {

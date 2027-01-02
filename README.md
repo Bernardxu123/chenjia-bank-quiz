@@ -1,4 +1,4 @@
-# 银行职员考试题库（完整选项与错题强化版）
+# 银行职员考试题库（完整选项纯净版）
 
 以 `data/questions.json` 为唯一权威数据源，由 `tool/` 下的 Blood 构建工具统一完成校验、增量合并、编号、哈希、隐私禁用词扫描以及 Markdown / Typst A4 PDF / 静态网页的生成编排；Python 只保留本地静态服务与 Playwright 验收。
 
@@ -7,7 +7,7 @@
 | 产物 | 位置 | 技术 |
 |---|---|---|
 | 题库网页（本地 / GitHub Pages / Cloudflare Pages） | `web/dist/` | Blood 0.0.30 + [blood-web](https://github.com/anomalyco/blood-web)（锁定 `aaac6b06`）+ Tone UI v1.3（`web/styles/tone-blood.css` 纯 CSS 双主题令牌） |
-| Markdown 题单 | `output/银行职员考试题库.md` | Blood 生成（编号 + `[错题]`、题干、全部选项、`✅` / `❌（曾误选）`） |
+| Markdown 题单 | `output/银行职员考试题库.md` | Blood 生成（编号、题干、全部完整选项、仅标正确项 `✅`） |
 | A4 完整题单 PDF | `output/银行职员考试题库_A4.pdf`（Typst 源 `output/银行职员考试题库_A4.typ`） | Blood 生成 `.typ` 后调用 Typst CLI（`typst compile`）；黑白打印友好，短选项双列网格，每题 `block(breakable: false)` 防跨页拆分，当前 49 题共 **3 页** |
 | 网页用 PDF 副本 | `web/public/static/银行职员考试题库_A4.pdf`、`web/dist/static/银行职员考试题库_A4.pdf` | 由 Blood 构建流程同步复制 |
 | Blood 构建工具 | 源码 `tool/`，可执行文件 `tool/target/bankq_tool.exe` | Blood 0.0.30 |
@@ -16,14 +16,14 @@
 
 ## 网页功能
 
-- **极简去噪**：顶栏仅保留标题、搜索框、`全部 / 仅看错题(N)`、`背题 / 刷题`、`导出 MD`、`导出 PDF`、`打印`、`浅色 / 深色`；卡片仅展示 `编号`、`错题` 角标（错题时）、`题干` 与 `全部完整选项`。不渲染题型徽章、分类标签、多余横幅或原图预览入口。
-- **背题模式（默认）**：正确选项以柔和绿底 + 绿边 + 粗体 + 右侧 `✓` 突出；干扰项完整保留并以弱化浅灰辅助排除法记忆；原错题（`is_mistake: true`）或本地刷题新增错题在卡片右上角显示 `错题` 角标，原误选项轻标 `曾误选`。
-- **刷题模式**：未作答前隐藏正解高亮、`错题` 角标、`曾误选` 与错题红框；单选/判断题即点即判，多选题选中后点「确认」判分；答错自动加入本地错题集（`localStorage` 键 `bankq-mistakes` 持久化），每题支持手动「标记错题 / 移出错题」与「重做」。
-- **全文检索与筛选叠加**：空格分隔多个关键词（AND 匹配），检索覆盖**题干 + 全部选项文字 + 隐藏 `keywords`**，忽略大小写、全角/半角、标点与空白差异；命中词在题干与选项中以 `<mark>` 高亮。`Ctrl+K` / `Cmd+K` 聚焦搜索，`Esc` 清空；搜索词与筛选状态同步至网址 `?q=...&mistakes=1`。
+- **极简纯净界面**：顶栏仅保留标题、搜索框、`背题 / 刷题`、`导出 MD`、`导出 PDF`、`打印`、`浅色 / 深色`；卡片仅展示 `编号`、`题干` 与 `全部完整选项`。不渲染题型徽章、分类标签、错题角标、曾误选标签、横幅说明或原图入口。
+- **背题模式（默认）**：正确选项以柔和绿底 + 绿边 + 粗体 + 右侧 `✓` 突出；所有干扰项完整保留并以统一浅灰弱化态辅助排除法记忆，无红色干扰。
+- **刷题模式**：隐藏正解高亮，所有选项恢复中性可点击态；单选/判断题即点即判，多选题选中后点「确认」判分（答对变绿、答错临时红示并亮出正解），点击「重做」可清零该题；仅作当次练习自测，不写入错题本。
+- **全文检索**：空格分隔多个关键词（AND 匹配），检索覆盖**题干 + 全部选项文字 + 隐藏 `keywords`**，忽略大小写、全角/半角、标点与空白差异；命中词在题干与选项中以 `<mark>` 高亮。`Ctrl+K` / `Cmd+K` 聚焦搜索，`Esc` 清空；搜索词同步至网址 `?q=...`。
 - **三大导出与打印**：
-  - **导出 MD**：按当前视图（含搜索与「仅看错题」筛选、本地错题状态）通过 `Blob` 动态生成并下载 `银行职员考试题库.md`，格式与 `output/银行职员考试题库.md` 一致。
+  - **导出 MD**：按当前全部/搜索结果通过 `Blob` 动态生成并下载 `银行职员考试题库.md`，格式与 `output/银行职员考试题库.md` 一致。
   - **导出 PDF**：直接下载 `web/dist/static/银行职员考试题库_A4.pdf`（3 页 A4 黑白打印友好完整题单）。
-  - **打印**：调用 `window.print()` 打印当前视图（先切「仅看错题」即可打印错题本）；`@media print` 在浅色或深色模式下均强制白底黑字、隐藏顶栏与按钮、为正确项显示 `【正确】` 且避免单题跨页截断。
+  - **打印**：调用 `window.print()` 打印当前视图；`@media print` 在浅色或深色模式下均强制白底黑字、隐藏顶栏与按钮、为正确项显示 `【正确】` 且避免单题跨页截断。
 - **双主题切换**：采用 Tone UI v1.3 令牌（浅色 `#ffffff` / 深色 `#0a0a0b`），由 `<head>` 首屏内联脚本 `THEME_BOOT` 与 `web/public/site.js` 协同驱动，即时切换、同步 `data-theme` / `.dark` / `colorScheme` / `theme-color`，并持久化至 `localStorage`（`bankq-theme` 与 `bw:data-theme`），无首屏闪烁。
 - 请勿直接双击 `web/dist/index.html`（`file://` 会拦截数据请求）；请通过本地服务或线上站点访问。
 
@@ -56,7 +56,7 @@ uv run scripts/serve.py
 
 ## 数据文件与 Schema
 
-唯一权威数据源是 `data/questions.json`（JSON 数组，按 `id` 升序排列，当前 49 题，编号 `001`~`049`，其中 19 道原错题）。每条记录恰好包含以下 **8 个字段**：
+唯一权威数据源是 `data/questions.json`（JSON 数组，按 `id` 升序排列，当前 49 题，编号 `001`~`049`）。每条记录恰好包含以下 **6 个字段**：
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
@@ -66,12 +66,10 @@ uv run scripts/serve.py
 | `question` | string | 完整题干，不含换行 |
 | `options` | `{ key: string, text: string }[]` | 全部完整选项，键按 `A`、`B`、`C`… 连续排列，至少 2 项 |
 | `correct_keys` | string[] | 正确答案键数组（单选/判断 1 项，多选多项），不重复且均在 `options` 中 |
-| `user_selected_keys` | string[] | 原作答记录键数组（未作答为空数组），不重复且均在 `options` 中 |
-| `is_mistake` | boolean | 当 `user_selected_keys` 非空且与 `correct_keys` 集合不一致时为 `true` |
 
 ### 校验与隐私规则（`merge` / `md` / `pdf` / `build` / `ensure` 强制执行）
 
-- `data/questions.json` 记录必须恰好为上述 8 个字段，`options` 每项恰好为 `key`、`text` 两个字段；`merge` 输入记录只允许 5 个字段（`keywords`、`question`、`options`、`correct_keys`、`user_selected_keys`，可选一致的 `is_mistake`），`id` 与 `question_hash` 由工具生成。
+- `data/questions.json` 记录必须恰好为上述 6 个字段，`options` 每项恰好为 `key`、`text` 两个字段；`merge` 输入记录只允许 4 个字段（`keywords`、`question`、`options`、`correct_keys`），`id` 与 `question_hash` 由工具生成。
 - `question_hash` 对归一化题干（`tool/normalize.blood`：全角转半角、ASCII 转小写、去空白与标点）计算 SHA-256 取前 12 位小写 hex，用于全局去重。
 - 拒绝图片后缀（`.jpg`/`.jpeg`/`.png`/`.webp`）、本地路径（`inbox/`、`images/`、`file://`、盘符路径）、`请勿截屏` 与 10 位 `0` 开头工号模式；任何校验失败立即中止且不写回题库。
 - 后续追加新题从当前最大 `id` 加 1 顺延（当前下一题为 **`050`**）。
@@ -113,8 +111,7 @@ blood build bankq_tool.main -o target/bankq_tool.exe
          { "key": "A", "text": "违约概率" },
          { "key": "B", "text": "市场流动性" }
        ],
-       "correct_keys": ["A"],
-       "user_selected_keys": ["B"]
+       "correct_keys": ["A"]
      }
    ]
    ```
@@ -152,29 +149,29 @@ npx wrangler pages deploy web/dist --project-name chenjia-bank-quiz --branch mai
 
 ```
 data/
-  questions.json                    唯一权威数据源（49 题，001~049，19 道原错题）
+  questions.json                    唯一权威数据源（49 题，001~049，6 字段）
 output/
-  银行职员考试题库.md               Markdown 完整题单（含错题与曾误选标注）
+  银行职员考试题库.md               Markdown 完整题单（仅标正确项）
   银行职员考试题库_A4.pdf           A4 完整题单 PDF（黑白打印友好，49 题 3 页）
   银行职员考试题库_A4.typ           Blood 生成的 Typst 源文件
 web/                                Blood 网页工程（blood-web aaac6b06）
   package.blood / package.lock      包定义与依赖锁
-  model.blood                       数据模型、检索、错题叠加与刷题判分状态
-  app.blood                         WASM 岛视图与交互（存储持久化 + 快捷键）
+  model.blood                       数据模型、检索与刷题判分状态
+  app.blood                         WASM 岛视图与交互（快捷键）
   site.blood                        静态站点生成器（Tone CSS 打包、首屏主题脚本、相对路径化）
   model_tests.blood / app_tests.blood
   styles/tone-blood.css             Tone UI v1.3 完整设计令牌与基础层
-  styles/app.css                    题库业务布局、选项/错题态与打印样式
+  styles/app.css                    题库业务布局、选项态与打印样式
   public/                           site.js、favicon.svg、data/、static/
   dist/                             构建产物（提交并发布）
-tool/                               Blood 构建工具（8 字段校验、隐私扫描、MD/PDF/网页编排）
+tool/                               Blood 构建工具（6 字段校验、隐私扫描、MD/PDF/网页编排）
   core.blood / core_tests.blood     数据结构、校验、隐私检查、合并、Markdown 生成
   main.blood                        CLI、Typst 3 页 A4 PDF、构建编排与 ensure
   normalize.blood / normalize_tests.blood
   sha256.blood / sha256_tests.blood
 scripts/
   serve.py                          本地静态服务（正确 MIME）
-  verify_ui.py                      Playwright 47 项全链路验收
+  verify_ui.py                      Playwright 全链路验收
 .github/workflows/pages.yml         GitHub Pages 部署工作流
 启动题库.bat                        一键编译/构建/启动
 ```
@@ -192,4 +189,4 @@ cd ..
 uv run --with pypdf scripts/verify_ui.py
 ```
 
-`tool`（12 项）覆盖错题判定、隐私拦截、去噪 Markdown、归一化、三位编号与 SHA-256；`web`（14 项）覆盖搜索/高亮、错题筛选与本地覆盖、刷题单/多选判分、URL 恢复与异常重试；`scripts/verify_ui.py`（47 项）覆盖真实浏览器渲染、深浅色切换与持久化、首屏防闪烁、选项高亮、刷题交互、MD/PDF 导出一致性、暗色模式打印、移动端 `390px` 布局与 `/chenjia-bank-quiz/` 子路径。
+`tool` 覆盖隐私拦截、去噪 Markdown、归一化、三位编号与 SHA-256；`web` 覆盖 6 字段 JSON、搜索/高亮、刷题单/多选判分与重做、URL 恢复与异常重试；`scripts/verify_ui.py` 覆盖真实浏览器渲染、零错题干扰断言、深浅色切换与持久化、首屏防闪烁、选项高亮、刷题交互、MD/PDF 导出一致性、暗色模式打印、移动端 `390px` 布局与 `/chenjia-bank-quiz/` 子路径。

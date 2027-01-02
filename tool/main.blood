@@ -49,7 +49,7 @@ priv fn pdf_head() -> str {
       columns: (1fr, auto),
       align: (left + bottom, right + bottom),
       [银行职员考试题库],
-      [完整题单（含原错题标注）],
+      [完整题单],
     )
     #v(1.5pt)
     #line(length: 100%, stroke: 0.4pt + rgb("#d4d4d8"))
@@ -63,7 +63,7 @@ priv fn pdf_head() -> str {
 #set par(justify: false, leading: 0.48em, spacing: 0.25em)
 #let sans = ("SimHei", "Microsoft YaHei")
 #let mono = ("Consolas", ..sans)
-#let qcard(id, is_mistake, stem, opts, correct_keys, user_keys) = block(
+#let qcard(id, stem, opts, correct_keys) = block(
   width: 100%,
   breakable: false,
   above: 0pt,
@@ -77,15 +77,6 @@ priv fn pdf_head() -> str {
     align: (left + top, left + top),
     [
       #text(font: mono, size: 7.6pt, weight: 600, fill: rgb("#18181b"))[#id]
-      #if is_mistake [
-        #h(2.5pt)
-        #box(
-          fill: rgb("#f4f4f5"),
-          stroke: 0.45pt + rgb("#27272a"),
-          radius: 1.4pt,
-          inset: (x: 2.6pt, y: 1.6pt),
-        )[#text(font: sans, size: 6.4pt, weight: 600, fill: rgb("#09090b"), top-edge: "bounds", bottom-edge: "bounds")[\\[错题\\]]]
-      ]
     ],
     [
       #text(font: sans, size: 8.3pt, weight: 600, fill: rgb("#09090b"))[#stem]
@@ -96,9 +87,7 @@ priv fn pdf_head() -> str {
   #let render_opt(o) = {
     let k = o.at(0)
     let txt = o.at(1)
-    let is_ok = correct_keys.contains(k)
-    let is_wrong = (not is_ok) and user_keys.contains(k)
-    if is_ok {
+    if correct_keys.contains(k) {
       box(
         width: 100%,
         fill: rgb("#ebebee"),
@@ -107,16 +96,6 @@ priv fn pdf_head() -> str {
         inset: (x: 4pt, y: 1.6pt),
       )[
         #text(font: sans, size: 7.9pt, weight: 600, fill: rgb("#09090b"))[#k. #txt #h(2.5pt) 【正确】]
-      ]
-    } else if is_wrong {
-      box(
-        width: 100%,
-        fill: rgb("#fafafa"),
-        stroke: (left: 1.0pt + rgb("#52525b"), rest: 0.3pt + rgb("#d4d4d8")),
-        radius: 1.3pt,
-        inset: (x: 4pt, y: 1.5pt),
-      )[
-        #text(font: ("SimSun", "Microsoft YaHei"), size: 7.8pt, fill: rgb("#27272a"))[#k. #txt #h(2pt) #text(font: sans, size: 7.1pt, fill: rgb("#3f3f46"))[（曾误选）]]
       ]
     } else {
       box(
@@ -151,8 +130,6 @@ priv fn pdf_source(rows: Vec<Question>) -> str {
         out.push("#qcard(")
         out.push(typst_str(r.id))
         out.push(", ")
-        out.push(if r.is_mistake { "true" } else { "false" })
-        out.push(", ")
         out.push(typst_str(r.question))
         out.push(", (")
         for j in 0..r.options.len() {
@@ -165,8 +142,6 @@ priv fn pdf_source(rows: Vec<Question>) -> str {
         }
         out.push("), ")
         out.push(typst_key_array(r.correct_keys))
-        out.push(", ")
-        out.push(typst_key_array(r.user_selected_keys))
         out.push(")\n")
     }
     out
@@ -288,7 +263,7 @@ priv fn build_web(root: str) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Pr
 priv fn do_build(root: str, skip_web: bool, skip_md: bool, skip_pdf: bool) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
     let rows = load_questions(root)?
     let _ = validate_questions(rows)
-    std.sys.Stdio.write_out("数据校验通过：${rows.len()} 题（错题 ${mistake_count(rows)} 题），编号 ${rows[0].id} ~ ${rows[rows.len() - 1u64].id}\n")?
+    std.sys.Stdio.write_out("数据校验通过：${rows.len()} 题，编号 ${rows[0].id} ~ ${rows[rows.len() - 1u64].id}\n")?
     if !skip_md {
         let _ = write_markdown(root, rows)?
         std.sys.Stdio.write_out("  Markdown → ${MD_REL}\n")?
