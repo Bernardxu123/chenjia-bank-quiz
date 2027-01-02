@@ -1,0 +1,58 @@
+namespace bankq_tool
+
+test "compute_mistake detects wrong non-empty selections and ignores empty ones" {
+    assert !compute_mistake(["A"], [])
+    assert !compute_mistake(["A"], ["A"])
+    assert compute_mistake(["B"], ["A"])
+    assert !compute_mistake(["A", "C", "E"], ["E", "A", "C"])
+    assert compute_mistake(["A", "C", "E"], ["A", "C", "D", "E"])
+}
+
+test "privacy check rejects image names, paths, watermark words and 10-digit leading-zero ids" {
+    assert contains_forbidden_privacy_token("inbox/a.jpg")
+    assert contains_forbidden_privacy_token("D:\\tmp\\x.png")
+    assert contains_forbidden_privacy_token("请勿截屏")
+    assert contains_forbidden_privacy_token("0123456789")
+    assert !contains_forbidden_privacy_token("2025年合并口径报表，质押率70%，15个等级")
+}
+
+test "markdown_text omits type headings and formats correct and wrong picks" {
+    let rows: Vec<Question> = [
+        Question {
+            id: "001",
+            question_hash: "000000000000",
+            keywords: ["国别风险", "转移风险"],
+            question: "国别风险题干",
+            options: [
+                OptionItem { key: "A", text: "正确" },
+                OptionItem { key: "B", text: "错误" },
+            ],
+            correct_keys: ["B"],
+            user_selected_keys: ["A"],
+            is_mistake: true,
+        },
+        Question {
+            id: "002",
+            question_hash: "111111111111",
+            keywords: ["信用风险", "违约"],
+            question: "信用风险题干",
+            options: [
+                OptionItem { key: "A", text: "选项甲" },
+                OptionItem { key: "B", text: "选项乙" },
+            ],
+            correct_keys: ["A"],
+            user_selected_keys: ["A"],
+            is_mistake: false,
+        },
+    ]
+    let md = markdown_text(rows)
+    assert md.contains("## 001 [错题]")
+    assert md.contains("- A. 正确 ❌（曾误选）")
+    assert md.contains("- **B. 错误 ✅**")
+    assert md.contains("## 002\n")
+    assert md.contains("- **A. 选项甲 ✅**")
+    assert md.contains("- B. 选项乙")
+    assert !md.contains("判断题")
+    assert !md.contains("单选题")
+    assert !md.contains("解析")
+}

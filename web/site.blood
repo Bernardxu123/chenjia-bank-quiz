@@ -1,6 +1,6 @@
 namespace bankq_web
 
-priv const THEME_BOOT: str = "(function(){var k='bankq-theme',t=null;try{t=localStorage.getItem(k)||localStorage.getItem('bw:data-theme')}catch(e){}if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}document.documentElement.setAttribute('data-theme',t)})();"
+priv const THEME_BOOT: str = "(function(){var k='bankq-theme',t=null;try{t=localStorage.getItem(k)||localStorage.getItem('bw:data-theme')}catch(e){}if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}var r=document.documentElement;r.setAttribute('data-theme',t);r.classList.toggle('dark',t==='dark');r.style.colorScheme=t;var m=document.querySelector('meta[name=\"theme-color\"]');if(m)m.setAttribute('content',t==='dark'?'#0a0a0b':'#ffffff')})();"
 
 priv fn extra_tags() -> Vec<web.Head.Tag> {
     [
@@ -30,15 +30,15 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
     site.clean = true
     site.public_dir = "public"
 
-    let css_url = site.add_css_bundle("app.css", ["styles/app.css"])?
+    let css_url = site.add_css_bundle("app.css", ["styles/tone-blood.css", "styles/app.css"])?
     let wasm_url = site.add_asset("app.wasm", "target/app.wasm")?
 
     let head = web.Head {
         title: "银行职员考试题库",
-        description: "银行职员考试题库：极简题干、正确答案与关键词检索。",
+        description: "银行职员考试题库：完整选项背题、刷题与错题检索。",
         lang: "zh-CN",
         color_scheme: "light dark",
-        theme_color: "#f5f1e8",
+        theme_color: "#ffffff",
         styles: [css_url.clone()],
         preload: wasm_url.clone(),
         icons: web.Icons { svg: "./favicon.svg" },
@@ -46,8 +46,8 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
         more: extra_tags(),
     }
     site.add_page("/", head) { v =>
-        v.main(class: "page") { v =>
-            v.mount(app(), src: wasm_url.clone(), build_id: "1")
+        v.main(class: "bankq-page-root") { v =>
+            v.mount(app(), src: wasm_url.clone(), build_id: "2")
         }
     }
 

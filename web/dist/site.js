@@ -1,27 +1,69 @@
 (function () {
-  var KEY = "bankq-theme";
+  var THEME_KEY = "bankq-theme";
+  var BW_THEME_KEY = "bw:data-theme";
+  var MISTAKES_KEY = "bankq-mistakes";
   var root = document.documentElement;
 
   function currentTheme() {
-    return root.getAttribute("data-theme") === "dark" ? "dark" : "light";
+    if (root.getAttribute("data-theme") === "dark" || root.classList.contains("dark")) {
+      return "dark";
+    }
+    return "light";
   }
 
-  function readStored() {
+  function readStoredTheme() {
     try {
-      var value = localStorage.getItem(KEY) || localStorage.getItem("bw:data-theme");
+      var value = localStorage.getItem(THEME_KEY) || localStorage.getItem(BW_THEME_KEY);
       return value === "light" || value === "dark" ? value : null;
     } catch (e) {
       return null;
     }
   }
 
+  function syncThemeButton(theme) {
+    var btn = document.querySelector("[data-theme-toggle]");
+    if (!btn) return;
+    btn.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
+    btn.setAttribute(
+      "aria-label",
+      theme === "dark" ? "当前深色主题，切换为浅色主题" : "当前浅色主题，切换为深色主题"
+    );
+  }
+
   function applyTheme(theme, persist) {
-    root.setAttribute("data-theme", theme);
+    var mode = theme === "dark" ? "dark" : "light";
+    root.setAttribute("data-theme", mode);
+    root.classList.toggle("dark", mode === "dark");
+    root.style.colorScheme = mode;
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", mode === "dark" ? "#0a0a0b" : "#ffffff");
+    syncThemeButton(mode);
     if (persist) {
       try {
-        localStorage.setItem(KEY, theme);
+        localStorage.setItem(THEME_KEY, mode);
+        localStorage.setItem(BW_THEME_KEY, mode);
       } catch (e) {}
     }
+  }
+
+  function readMistakePrefs() {
+    try {
+      var raw = localStorage.getItem(MISTAKES_KEY);
+      if (!raw) return { added: [], removed: [] };
+      var parsed = JSON.parse(raw);
+      return {
+        added: Array.isArray(parsed.added) ? parsed.added : [],
+        removed: Array.isArray(parsed.removed) ? parsed.removed : [],
+      };
+    } catch (e) {
+      return { added: [], removed: [] };
+    }
+  }
+
+  function isEffectiveMistake(row, prefs) {
+    if (prefs.added.indexOf(row.id) !== -1) return true;
+    if (prefs.removed.indexOf(row.id) !== -1) return false;
+    return !!row.is_mistake;
   }
 
   function normalize(text) {
@@ -43,29 +85,46 @@
     return out;
   }
 
-  function matches(row, terms) {
-    var answers = Array.isArray(row.correct_answer) ? row.correct_answer.join(" ") : "";
+  function matchesRow(row, terms, onlyMistakes, prefs) {
+    if (onlyMistakes && !isEffectiveMistake(row, prefs)) return false;
+    if (!terms.length) return true;
+    var optTexts = Array.isArray(row.options)
+      ? row.options.map(function (o) {
+          return o.text || "";
+        })
+      : [];
     var keywords = Array.isArray(row.keywords) ? row.keywords.join(" ") : "";
-    var hay = normalize([row.question || "", answers, keywords].join(" "));
+    var hay = normalize([row.question || "", optTexts.join(" "), keywords].join(" "));
     for (var i = 0; i < terms.length; i++) {
       if (hay.indexOf(terms[i]) === -1) return false;
     }
     return true;
   }
 
-  function markdownFor(rows) {
+  function hasKey(list, key) {
+    return Array.isArray(list) && list.indexOf(key) !== -1;
+  }
+
+  function markdownFor(rows, prefs) {
     var lines = ["# 银行职员考试题库", ""];
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
-      var answers = Array.isArray(row.correct_answer) ? row.correct_answer : [];
-      lines.push("## " + row.id, "", row.question, "");
-      if (answers.length === 1) {
-        lines.push("**答案：** " + answers[0], "");
-      } else {
-        lines.push("**答案：**", "");
-        for (var j = 0; j < answers.length; j++) lines.push((j + 1) + ". " + answers[j]);
-        lines.push("");
+      var mistake = isEffectiveMistake(row, prefs);
+      lines.push(mistake ? "## " + row.id + " [错题]" : "## " + row.id, "", row.question, "");
+      var opts = Array.isArray(row.options) ? row.options : [];
+      for (var j = 0; j < opts.length; j++) {
+        var opt = opts[j];
+        var isOk = hasKey(row.correct_keys, opt.key);
+        var isWrongPick = !isOk && hasKey(row.user_selected_keys, opt.key);
+        if (isOk) {
+          lines.push("- **" + opt.key + ". " + opt.text + " ✅**");
+        } else if (isWrongPick) {
+          lines.push("- " + opt.key + ". " + opt.text + " ❌（曾误选）");
+        } else {
+          lines.push("- " + opt.key + ". " + opt.text);
+        }
       }
+      lines.push("");
     }
     return lines.join("\n").replace(/\s+$/, "") + "\n";
   }
@@ -93,25 +152,46 @@
       if (!response.ok) throw new Error("HTTP " + response.status);
       var rows = await response.json();
       if (!Array.isArray(rows)) throw new Error("invalid questions payload");
-      var input = document.querySelector('input[name="q"]');
-      var query = input ? input.value : (new URLSearchParams(location.search).get("q") || "");
-      var terms = termsOf(query);
-      var selected = rows.filter(function (row) {
-        return !terms.length || matches(row, terms);
-      });
-      download("银行职员考试题库.md", markdownFor(selected), "text/markdown;charset=utf-8");
+      var prefs = readMistakePrefs();
+      var cards = document.querySelectorAll(".bankq-card[data-qid]");
+      var selected;
+      if (cards.length > 0) {
+        var visibleIds = {};
+        for (var i = 0; i < cards.length; i++) {
+          visibleIds[cards[i].getAttribute("data-qid")] = true;
+        }
+        selected = rows.filter(function (row) {
+          return !!visibleIds[row.id];
+        });
+      } else {
+        var input = document.querySelector('input[name="q"]');
+        var query = input ? input.value : new URLSearchParams(location.search).get("q") || "";
+        var mistakeTab = document.querySelector("[data-filter-mistakes]");
+        var onlyMistakes = mistakeTab
+          ? mistakeTab.getAttribute("aria-selected") === "true"
+          : new URLSearchParams(location.search).get("mistakes") === "1";
+        var terms = termsOf(query);
+        selected = rows.filter(function (row) {
+          return matchesRow(row, terms, onlyMistakes, prefs);
+        });
+      }
+      download("银行职员考试题库.md", markdownFor(selected, prefs), "text/markdown;charset=utf-8");
     } catch (error) {
       console.error(error);
-      alert("导出 Markdown 失败，请确认题库数据可访问。");
     } finally {
       button.disabled = false;
       button.removeAttribute("aria-busy");
     }
   }
 
-  if (!root.getAttribute("data-theme")) {
-    applyTheme(readStored() || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"), false);
+  var initial = readStoredTheme();
+  if (!initial) {
+    initial =
+      window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light";
   }
+  applyTheme(initial, false);
 
   document.addEventListener("click", function (event) {
     var target = event.target instanceof Element ? event.target : null;
@@ -137,7 +217,7 @@
   if (window.matchMedia) {
     var media = window.matchMedia("(prefers-color-scheme: dark)");
     var onChange = function (event) {
-      if (!readStored()) applyTheme(event.matches ? "dark" : "light", false);
+      if (!readStoredTheme()) applyTheme(event.matches ? "dark" : "light", false);
     };
     if (media.addEventListener) media.addEventListener("change", onChange);
     else if (media.addListener) media.addListener(onChange);

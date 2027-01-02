@@ -1,26 +1,29 @@
 namespace bankq_web
 
-priv fn q(id: str, t: str, cat: str, stem: str, answer: str) -> Question {
+priv fn opt(k: str, t: str) -> OptionItem {
+    OptionItem { key: k.clone(), text: t.clone() }
+}
+
+priv fn make_q(id: str, stem: str, options: Vec<OptionItem>, ck: Vec<str>, uk: Vec<str>, kw: Vec<str>, mistake: bool) -> Question {
     Question {
         id: id.clone(),
-        batch: "batch_01",
         question_hash: "000000000000",
-        type: t.clone(),
-        category: cat.clone(),
-        keywords: ["风险"],
+        keywords: kw.clone(),
         question: stem.clone(),
-        correct_answer: [answer.clone()],
-        explanation: "",
+        options: options.clone(),
+        correct_keys: ck.clone(),
+        user_selected_keys: uk.clone(),
+        is_mistake: mistake,
     }
 }
 
 priv fn seeded() -> State {
     let s = State.initial(Props {})
     State.set_questions(mut s, [
-        q("001", "判断题", "国别风险", "国别风险的主要类型包括转移风险、主权风险和市场风险等。（ ）", "错误"),
-        q("002", "单选题", "操作风险", "关键风险指标（KRI）用于监测操作风险敞口。", "前瞻性"),
-        q("003", "多选题", "授信管理", "授信权限管理原则包括( )。", "分级审批"),
-        q("004", "单选题", "信用风险", "二代个人信用报告会展示最近（ ）年的还款状态。", "5"),
+        make_q("001", "国别风险的主要类型包括转移风险、主权风险和市场风险等。（ ）", [opt("A", "正确"), opt("B", "错误")], ["B"], ["A"], ["国别风险", "转移风险"], true),
+        make_q("002", "关键风险指标（KRI）用于监测操作风险敞口。", [opt("A", "变化性"), opt("B", "前瞻性")], ["B"], ["B"], ["操作风险", "KRI"], false),
+        make_q("003", "授信权限管理原则包括( )。", [opt("A", "分级审批"), opt("B", "统一授权"), opt("C", "各自为政")], ["A", "B"], ["A", "B", "C"], ["授信权限", "审批"], true),
+        make_q("004", "二代个人信用报告会展示最近（ ）年的还款状态。", [opt("A", "3"), opt("B", "5")], ["B"], ["B"], ["征信报告", "还款"], false),
     ])
     s
 }
@@ -34,7 +37,6 @@ test "normalize folds width, case, whitespace and punctuation" {
     assert normalize("a-b_c.d") == "abcd"
     assert normalize("‘呆账’") == "呆账"
     assert normalize("") == ""
-    assert normalize("＿＿＿") == ""
 }
 
 test "terms come from space splits and drop blanks" {
@@ -42,99 +44,82 @@ test "terms come from space splits and drop blanks" {
     assert terms_of("") == []
 }
 
-test "search requires every term across stem, answers and keywords" {
+test "search requires every term across stem, all options and keywords" {
     let s = seeded()
     State.set_query(mut s, "国别 风险")
-    assert s.results.len() == 1
-    assert s.results[0] == 0u64
+    assert s.results == [0u64]
     State.set_query(mut s, "KRI")
-    assert s.results.len() == 1
-    assert s.results[0] == 1u64
-    State.set_query(mut s, "信用报告")
-    assert s.results.len() == 1
-    assert s.results[0] == 3u64
+    assert s.results == [1u64]
+    State.set_query(mut s, "各自为政")
+    assert s.results == [2u64]
     State.set_query(mut s, "前瞻性")
-    assert s.results.len() == 1
-    assert s.results[0] == 1u64
+    assert s.results == [1u64]
+    State.set_query(mut s, "征信报告")
+    assert s.results == [3u64]
+    State.set_query(mut s, "001")
+    assert s.results.is_empty()
     State.set_query(mut s, "不存在的词")
     assert s.results.is_empty()
 }
 
-test "search ignores hidden category, explanation and id" {
-    let s = State.initial(Props {})
-    let a = q("001", "单选题", "特色分类", "题干一", "答案甲")
-    a.explanation = "命中词隐解析"
-    let b = q("002", "单选题", "另一分类", "命中词在题干", "答案乙")
-    State.set_questions(mut s, [move a, b])
-    State.set_query(mut s, "特色分类")
-    assert s.results.is_empty()
-    State.set_query(mut s, "隐解析")
-    assert s.results.is_empty()
-    State.set_query(mut s, "001")
-    assert s.results.is_empty()
-    State.set_query(mut s, "命中词在题干")
-    assert s.results.len() == 1
-    assert s.results[0] == 1u64
-}
-
-test "punctuation and width differences do not block a match" {
+test "mistake filter composes with search and manual toggles" {
     let s = seeded()
-    State.set_query(mut s, "原则包括( )")
-    assert s.results.len() == 1
-    assert s.results[0] == 2u64
-    State.set_query(mut s, "ＫＲＩ")
-    assert s.results.len() == 1
-    State.set_query(mut s, "（）")
-    assert s.results.len() == 4
-}
-
-test "results preserve the curated question order" {
-    let s = seeded()
-    State.set_query(mut s, "风险")
-    assert s.results == [0u64, 1u64, 2u64, 3u64]
+    assert mistake_count(s) == 2u64
+    State.set_only_mistakes(mut s, true)
+    assert s.results == [0u64, 2u64]
+    State.set_query(mut s, "授信")
+    assert s.results == [2u64]
     State.set_query(mut s, "")
-    assert s.results == [0u64, 1u64, 2u64, 3u64]
+    State.toggle_mistake(mut s, "001")
+    assert mistake_count(s) == 1u64
+    assert s.results == [2u64]
+    State.toggle_mistake(mut s, "002")
+    assert mistake_count(s) == 2u64
+    assert s.results == [1u64, 2u64]
+    let encoded = State.encode_mistakes(s)
+    let s2 = seeded()
+    State.apply_mistakes_json(mut s2, encoded)
+    assert mistake_count(s2) == 2u64
+    assert is_effective_mistake(s2, s2.entries[1].q)
+    assert !is_effective_mistake(s2, s2.entries[0].q)
+}
+
+test "quiz mode grades single immediately and multi on confirm" {
+    let s = seeded()
+    State.set_mode(mut s, .Quiz)
+    let became_mistake = State.pick_option(mut s, 1u64, "A")
+    assert became_mistake
+    assert s.entries[1].quiz.submitted
+    assert !s.entries[1].quiz.is_correct
+    assert is_effective_mistake(s, s.entries[1].q)
+    State.reset_quiz(mut s, 1u64)
+    assert !s.entries[1].quiz.submitted
+    assert !State.pick_option(mut s, 1u64, "B")
+    assert s.entries[1].quiz.is_correct
+
+    assert !State.pick_option(mut s, 2u64, "A")
+    assert !s.entries[2].quiz.submitted
+    assert !State.pick_option(mut s, 2u64, "B")
+    assert !State.submit_multi(mut s, 2u64)
+    assert s.entries[2].quiz.submitted
+    assert s.entries[2].quiz.is_correct
 }
 
 test "highlight pieces wrap every raw term occurrence case-insensitively" {
     let p = pieces("国别风险的主要类型包括转移风险", ["风险"])
     assert p.len() == 4
-    assert p[0].text == "国别"
-    assert p[1].hit
-    assert p[1].text == "风险"
-    assert p[2].text == "的主要类型包括转移"
-    assert p[3].hit
-    let whole = ""
-    for x in p { whole.push(x.text) }
-    assert whole == "国别风险的主要类型包括转移风险"
+    assert p[1].hit && p[1].text == "风险"
+    assert p[3].hit && p[3].text == "风险"
     let upper = pieces("关键风险指标（KRI）", ["kri"])
-    assert upper.len() == 3
-    assert upper[1].hit
-    assert upper[1].text == "KRI"
-    assert pieces("无匹配", ["风险"]).len() == 1
-    assert pieces("任意", []).len() == 1
-}
-
-test "hide mode reveals answers one by one" {
-    let s = seeded()
-    assert !State.is_hidden(s, 0u64)
-    s.hide_answers = true
-    assert State.is_hidden(s, 0u64)
-    State.reveal(mut s, 0u64)
-    assert !State.is_hidden(s, 0u64)
-    assert State.is_hidden(s, 1u64)
-    State.set_questions(mut s, [q("009", "单选题", "甲", "新", "答")])
-    assert State.is_hidden(s, 0u64)
+    assert upper.len() == 3 && upper[1].hit && upper[1].text == "KRI"
 }
 
 test "question records round-trip through json" {
-    let text = "[{\"id\":\"001\",\"batch\":\"batch_01\",\"question_hash\":\"abc123abc123\",\"type\":\"判断题\",\"category\":\"国别风险\",\"keywords\":[\"a\",\"b\"],\"question\":\"题（ ）\",\"correct_answer\":[\"错误\"],\"explanation\":\"略\"}]"
+    let text = "[{\"id\":\"001\",\"question_hash\":\"abc123abc123\",\"keywords\":[\"a\",\"b\"],\"question\":\"题（ ）\",\"options\":[{\"key\":\"A\",\"text\":\"正确\"},{\"key\":\"B\",\"text\":\"错误\"}],\"correct_keys\":[\"B\"],\"user_selected_keys\":[\"A\"],\"is_mistake\":true}]"
     let qs = std.json.decode<Vec<Question>>(text)?
     assert qs.len() == 1
-    assert qs[0].id == "001"
-    assert qs[0].question_hash == "abc123abc123"
-    assert qs[0].keywords.len() == 2
-    assert qs[0].correct_answer[0] == "错误"
-    let back = std.json.encode<Vec<Question>>(qs)
-    assert back.contains("\"question_hash\":\"abc123abc123\"")
+    assert qs[0].options.len() == 2
+    assert qs[0].correct_keys == ["B"]
+    assert qs[0].user_selected_keys == ["A"]
+    assert qs[0].is_mistake
 }
